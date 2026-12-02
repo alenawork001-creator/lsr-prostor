@@ -247,6 +247,7 @@ html.noscroll{overflow:hidden}
 .ip-tabs button small{font-weight:400;font-size:12px;opacity:.75}
 .ip-tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .pline b{white-space:nowrap}
+.fm-total .cond{background:rgba(255,255,255,.16);border-radius:10px;padding:7px 11px;margin-top:6px;font-size:13px;color:#fff}
 .ip-note{background:var(--accent-soft);color:#8a4a0b;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700}
 @media (max-width:860px){
   #fm{padding:0;align-items:stretch}
@@ -382,7 +383,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=14" defer></script>
+<script src="share.js?v=15" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -412,9 +413,12 @@ const CONFIG = {
     {project: 'ЗИЛАРТ', houses: ['Дом 21', 'дом 33'], first: 20, monthly: 50000, months: 3},
     {project: 'ЗИЛАРТ', houses: ['Дом 21', 'дом 33'], first: 30, monthly: 50000, months: 6},
     {project: 'ЗИЛАРТ', houses: ['Дом 21'], first: 50, monthly: 50000, until: '2027-10', extra: 2},
-    {project: 'ЗИЛАРТ', houses: ['дом 33'], first: 50, monthly: 50000, until: '2027-09', extra: 2},
+    {project: 'ЗИЛАРТ', houses: ['дом 33'], first: 50, monthly: 50000, until: '2027-09'},
     {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 70, months: 6}        // ГРАНД: только эта программа; без удорожания, суммируется со всеми скидками
   ],
+  // МАРК (дом 33): агентская скидка 5% действует только за наличные или при взносе от fullFrom %.
+  // При рассрочке с меньшим взносом скидка от цены спецпредложения — pct %.
+  lowDownDiscount: [{project: 'ЗИЛАРТ', house: 'дом 33', fullFrom: 70, pct: 2}],
   installmentText: 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».'
 };
 /* ========================================================================================= */
@@ -440,6 +444,9 @@ function applyDiscounts(f, pname) {
 const monthWord = n => plural(n, 'месяц', 'месяца', 'месяцев');
 const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
 const MON_G = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+const lowDown = f => CONFIG.lowDownDiscount.find(r => r.project === PRJ[f.p]?.name && f.h.toLowerCase().includes(r.house.toLowerCase()));
+// пояснение к цене с агентской скидкой там, где она действует не при любой оплате
+const cashNote = f => { const low = lowDown(f); return low && f.steps.length ? `Скидка ${f.steps[0].pct}% — за наличные или при взносе от ${low.fullFrom}%. При меньшем взносе ${low.pct}%.` : ''; };
 // все программы рассрочки для квартиры с расчётом при брони сегодня; истёкшие по сроку не показываются
 function installmentPlans(f) {
   const pname = PRJ[f.p]?.name, today = new Date();
@@ -449,13 +456,16 @@ function installmentPlans(f) {
       let n = r.months, uy = 0, um = 0;
       if (r.until) { [uy, um] = r.until.split('-').map(Number); n = (uy - today.getFullYear()) * 12 + (um - 1 - today.getMonth()); }
       if (n < 1) return null;
-      const now = Math.round(f.fp * r.first / 100);
+      const low = lowDown(f), reduced = !!low && r.first < low.fullFrom;
+      const price = reduced ? Math.round(f.pr * (1 - low.pct / 100)) : f.fp;   // цена, от которой считается эта программа
+      const disc = reduced ? low.pct : 0, extra = reduced ? 0 : r.extra || 0;
+      const now = Math.round(price * r.first / 100);
       const pays = r.monthly ? n - 1 : 0;                       // в последний месяц вместо 50 000 вносится весь остаток
-      const rest = f.fp - now - pays * (r.monthly || 0);
+      const rest = price - now - pays * (r.monthly || 0);
       if (rest <= 0) return null;
       const last = new Date(today.getFullYear(), today.getMonth() + n, 1);
       const term = r.until ? `до ${MON_G[um - 1]} ${uy}` : `${r.upTo ? 'до ' : ''}${n} ${r.upTo ? 'месяцев' : monthWord(n)}`;
-      return {...r, n, now, pays, rest, term, when: `${MON[last.getMonth()]} ${last.getFullYear()}`, extraCut: r.extra ? Math.round(f.fp * r.extra / 100) : 0};
+      return {...r, n, now, pays, rest, term, price, disc, discCut: f.pr - price, extra, when: `${MON[last.getMonth()]} ${last.getFullYear()}`, extraCut: extra ? Math.round(price * extra / 100) : 0};
     }).filter(Boolean);
 }
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
@@ -473,8 +483,9 @@ function installmentBlock(f) {
       <div class="i1"><small>Сейчас · ${p.first}%</small><b>${fmt(p.now)}</b><span>первоначальный взнос</span></div>
       ${p.pays ? `<div class="i4"><small>Ежемесячно</small><b>${fmt(p.monthly)}</b><span>${p.pays} ${plural(p.pays, 'платёж', 'платежа', 'платежей')}, всего ${fmt(p.pays * p.monthly)}</span></div>` : ''}
       <div class="i2"><small>Остаток · ${p.n}-й месяц</small><b>${fmt(p.rest)}</b><span>${p.when}, при брони сегодня</span></div>
-      <div class="i3"><small>Всего</small><b>${fmt(f.fp)}</b><span>${f.steps.length ? 'цена ' + esc(CONFIG.discountWith) : 'цена квартиры'}</span></div>
+      <div class="i3"><small>Всего</small><b>${fmt(p.price)}</b><span>${p.disc ? `цена со скидкой ${p.disc}%` : f.steps.length ? 'цена ' + esc(CONFIG.discountWith) : 'цена квартиры'}</span></div>
     </div>
+    ${p.disc ? `<div class="ip-note">В этой рассрочке скидка ${p.disc}% от спецпредложения ${fmt(f.pr)}: −${fmt(p.discCut)}.${f.steps.length ? ` Скидка ${f.steps[0].pct}% здесь не действует.` : ''}</div>` : ''}
     ${p.extra ? `<div class="ip-note">Суммируется со скидкой до ${p.extra}%: ещё до −${fmt(p.extraCut)}.</div>` : ''}
   </div>`;
 }
@@ -823,6 +834,7 @@ function flatModal(f) {
         <small>${f.steps.length ? 'Итоговая цена ' + esc(CONFIG.discountWith) : 'Цена квартиры'}</small>
         <div class="m2"><b>${fmt(f.fp)}</b><em>${fmt(f.fp / f.a)} за м²</em></div>
         ${hasBase && f.mp > f.fp ? `<span>выгода ${fmt(f.mp - f.fp)} (−${Math.round((1 - f.fp / f.mp) * 100)}%) от базовой цены</span>` : ''}
+        ${cashNote(f) ? `<span class="cond">${cashNote(f)}</span>` : ''}
       </div>
       <div class="fm-actions">
         <button class="a-pdf" data-pdf="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg><span>Скачать PDF</span></button>

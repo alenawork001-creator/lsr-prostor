@@ -217,6 +217,7 @@ async function makePdf(f) {
   text(c, fmt(f.fp / f.a) + ' за м²', tx + 16, y + 52, {size: 10, color: '#d6e8fa'});
   if (hasBase && f.mp > f.fp) text(c, `выгода ${fmt(f.mp - f.fp)} (−${Math.round((1 - f.fp / f.mp) * 100)}%)`, tx + 16, y + 67, {size: 10, weight: 700, color: SH.white, max: tw - 32});
   y += Math.max(lines.length * 19, th - 16) + 14;
+  if (cashNote(f)) { text(c, cashNote(f), M, y, {size: 9.5, weight: 700, color: SH.accentInk, max: W - 2 * M}); y += 14; }
 
   // способы покупки
   // рассрочка (ипотеку не показываем): таблица всех программ для этой квартиры
@@ -239,7 +240,8 @@ async function makePdf(f) {
     });
     let ny = y + 48 + L.length * rh + 11;
     if (extra) { text(c, `* Суммируется со скидкой до ${extra.extra}%: ещё до −${fmt(extra.extraCut)}.`, M + 16, ny, {size: 9, weight: 700, color: SH.accentInk, max: bw2 - 32}); ny += 13; }
-    text(c, `${L.every(x => !x.monthly) ? 'Без удорожания, промежуточных платежей нет. ' : ''}Расчёт от цены ${fmt(f.fp)} при брони сегодня.`, M + 16, ny, {size: 8.5, color: SH.muted, max: bw2 - 32});
+    const dsc = L[0].disc;     // у программ с меньшим взносом своя скидка и своя цена
+    text(c, `${L.every(x => !x.monthly) ? 'Без удорожания, промежуточных платежей нет. ' : ''}Расчёт от цены ${fmt(L[0].price)}${dsc ? ` (скидка ${dsc}% от спецпредложения)` : ''} при брони сегодня.`, M + 16, ny, {size: dsc ? 9 : 8.5, weight: dsc ? 700 : 400, color: dsc ? SH.accentInk : SH.muted, max: bw2 - 32});
   } else {
     rr(c, M, y, bw2, 64, 16, SH.accentSoft);
     text(c, 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
@@ -366,7 +368,9 @@ async function makeStory(f) {
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
   const perk = fitLines(c, storyPerk(f), 760, 84, 900);
   const perkH = perk.lines.length > 1 ? 190 : 132;
-  const below = 36 + (old ? 128 : 0) + 264 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
+  const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
+  const priceH = cond ? 272 : 230;
+  const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 900, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
   if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24, pw - 48, ph - 48);
@@ -387,10 +391,11 @@ async function makeStory(f) {
     c.moveTo(bx + bw - 66 - ow - 6, y + 80); c.lineTo(bx + bw - 60, y + 66); c.stroke(); c.restore();
     y += 128;
   }
-  shadowCard(c, bx, y, bw, 230, 40, ST.peach);
+  shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
   text(c, old ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
-  y += 230 + 34;
+  if (cond) text(c, cond, cx, y + 244, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80});
+  y += priceH + 34;
 
   // второе преимущество
   rr(c, cx - 420, y, 840, perkH, 50, ST.peach);
