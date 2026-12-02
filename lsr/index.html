@@ -238,6 +238,7 @@ html.noscroll{overflow:hidden}
 .fm-info .inst h2{font-size:20px}
 .fm-info .ig{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .fm-info .ig div{padding:12px 14px;border-radius:16px;min-width:0}
+.fm-info .ig div:last-child:nth-child(odd){grid-column:1/-1}
 .fm-info .ig b{font-size:clamp(17px,1.6vw,20px);white-space:nowrap}
 @media (max-width:420px){.fm-info .ig{grid-template-columns:1fr}}
 .ig .i4{background:var(--surface)}
@@ -381,7 +382,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=13" defer></script>
+<script src="share.js?v=14" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -408,12 +409,11 @@ const CONFIG = {
   // Срок: months (число месяцев) или until ('год-месяц' последнего платежа). upTo — «до N месяцев».
   // extra — программа суммируется со скидкой до extra % (в расчёт не включена, показывается отдельной строкой).
   installments: [
-    {project: 'ЗИЛАРТ', houses: ['Дом 18', 'Дом 21', 'дом 33'], first: 20, monthly: 50000, months: 3},
-    {project: 'ЗИЛАРТ', houses: ['Дом 18', 'Дом 21', 'дом 33'], first: 30, monthly: 50000, months: 6},
-    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 50, monthly: 50000, months: 12, upTo: true, extra: 2},
+    {project: 'ЗИЛАРТ', houses: ['Дом 21', 'дом 33'], first: 20, monthly: 50000, months: 3},
+    {project: 'ЗИЛАРТ', houses: ['Дом 21', 'дом 33'], first: 30, monthly: 50000, months: 6},
     {project: 'ЗИЛАРТ', houses: ['Дом 21'], first: 50, monthly: 50000, until: '2027-10', extra: 2},
     {project: 'ЗИЛАРТ', houses: ['дом 33'], first: 50, monthly: 50000, until: '2027-09', extra: 2},
-    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 70, months: 6}        // без удорожания, одним платежом
+    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 70, months: 6}        // ГРАНД: только эта программа; без удорожания, суммируется со всеми скидками
   ],
   installmentText: 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».'
 };
@@ -466,8 +466,8 @@ function installmentBlock(f) {
     ? `Первый взнос ${p.first}%, дальше по ${fmt(p.monthly)} в месяц, весь остаток — на ${p.n}-й месяц.${p.upTo ? ` Расчёт на максимальный срок ${p.n} месяцев.` : ''}`
     : `Без удорожания: ${p.first}% сейчас, остаток одним платежом через ${p.n} ${monthWord(p.n)}, промежуточных платежей нет.`;
   return `<div class="card inst">
-    <h2>Рассрочка</h2>
-    <div class="ip-tabs">${L.map((x, k) => `<button class="${k === i ? 'on' : ''}" data-ip="${k}">Взнос ${x.first}%<small>${x.term}</small></button>`).join('')}</div>
+    <h2>${L.length > 1 ? 'Рассрочка' : `Рассрочка ${p.first}% / ${100 - p.first}% на ${p.n} ${monthWord(p.n)}`}</h2>
+    ${L.length > 1 ? `<div class="ip-tabs">${L.map((x, k) => `<button class="${k === i ? 'on' : ''}" data-ip="${k}">Взнос ${x.first}%<small>${x.term}</small></button>`).join('')}</div>` : ''}
     <p class="muted">${about}</p>
     <div class="ig num">
       <div class="i1"><small>Сейчас · ${p.first}%</small><b>${fmt(p.now)}</b><span>первоначальный взнос</span></div>

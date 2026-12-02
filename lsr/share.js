@@ -239,7 +239,7 @@ async function makePdf(f) {
     });
     let ny = y + 48 + L.length * rh + 11;
     if (extra) { text(c, `* Суммируется со скидкой до ${extra.extra}%: ещё до −${fmt(extra.extraCut)}.`, M + 16, ny, {size: 9, weight: 700, color: SH.accentInk, max: bw2 - 32}); ny += 13; }
-    text(c, `Расчёт от цены ${fmt(f.fp)} при брони сегодня.`, M + 16, ny, {size: 8.5, color: SH.muted, max: bw2 - 32});
+    text(c, `${L.every(x => !x.monthly) ? 'Без удорожания, промежуточных платежей нет. ' : ''}Расчёт от цены ${fmt(f.fp)} при брони сегодня.`, M + 16, ny, {size: 8.5, color: SH.muted, max: bw2 - 32});
   } else {
     rr(c, M, y, bw2, 64, 16, SH.accentSoft);
     text(c, 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
