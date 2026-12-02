@@ -393,14 +393,24 @@ async function makeStory(f, vi = 0) {
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
-  const view = f.fl > CONFIG.viewAboveFloor, top2 = view ? 84 : 0;        // под плашку «Видовая планировка» оставляем место сверху
+  // плашки над планировкой: «Видовая» (высокий этаж) и «Семейная» (от 2 комнат и 50 м²)
+  const badges = [];
+  if (f.fl > CONFIG.viewAboveFloor) badges.push(CONFIG.viewLabel);
+  if (f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area) badges.push(CONFIG.family.label);
+  const stack = badges.length > 1 && !!f.bk;                      // при брони справа плашка «Бронь» — ставим друг под другом
+  const bs = badges.length > 1 && !stack ? 28 : 36;
+  const top2 = !badges.length ? 0 : stack ? 160 : 84;             // место под плашки сверху
   if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24 + top2, pw - 48, ph - 48 - top2);
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
-  if (view) {
-    font(c, 36, 900); const vw = c.measureText(CONFIG.viewLabel).width + 56, vx = f.bk ? cx - pw / 2 + 24 : cx - vw / 2;
-    rr(c, vx, y + 24, vw, 68, 34, ST.orange);
-    text(c, CONFIG.viewLabel, vx + vw / 2, y + 71, {size: 36, weight: 900, color: '#fff', align: 'center'});
-  }
+  font(c, bs, 900);
+  const widths = badges.map(t => c.measureText(t).width + (bs > 30 ? 56 : 40));
+  let bxx = f.bk ? cx - pw / 2 + 24 : cx - (widths.reduce((a, w) => a + w, 0) + 12 * (badges.length - 1)) / 2;
+  badges.forEach((t, i) => {
+    const yy = y + 24 + (stack ? i * 76 : 0);
+    rr(c, bxx, yy, widths[i], 68, 34, ST.orange);
+    text(c, t, bxx + widths[i] / 2, yy + 34 + bs * 0.36, {size: bs, weight: 900, color: '#fff', align: 'center'});
+    if (!stack) bxx += widths[i] + 12;
+  });
   if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
   y += ph + 36;
 
