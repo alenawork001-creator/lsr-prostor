@@ -456,6 +456,11 @@ function filePreview({kind, blob, name, pages}) {
   document.body.append(el);
 }
 
+/* ---------- статистика: цель в Метрике после того, как файл действительно сделан ---------- */
+function countGoal(goal, f) {
+  try { if (window.ym) ym(CONFIG.metrikaId, 'reachGoal', goal, {zhk: PRJ[f.p].name, korpus: f.h, kvartira: f.id}); } catch (e) { /* статистика не должна мешать работе */ }
+}
+
 /* ---------- кнопки в окне квартиры ---------- */
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-pdf],[data-story]'); if (!b) return;
@@ -463,7 +468,7 @@ document.addEventListener('click', async e => {
   const f = BY[b.dataset.pdf || b.dataset.story]; if (!f || b.disabled) return;
   const label = b.innerHTML; b.disabled = true; b.classList.add('busy');
   b.querySelector('span').textContent = b.dataset.pdf ? 'Готовлю PDF…' : 'Рисую сторис…';
-  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f)); }
+  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f)); countGoal(b.dataset.pdf ? 'pdf' : 'story', f); }
   catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
   finally { b.disabled = false; b.classList.remove('busy'); b.innerHTML = label; }
 });
