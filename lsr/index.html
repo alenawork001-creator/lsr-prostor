@@ -84,6 +84,8 @@ a.tile:hover{transform:translateY(-1px)}a.tile:hover::after{opacity:.9}
 .t-sky{background:var(--blue-soft)}.t-lav{background:var(--lav)}.t-mint{background:var(--mint)}.t-red{background:var(--red-soft)}
 a.tile:hover{filter:brightness(.97)}
 
+.mapbox .leaflet-control-attribution{background:transparent!important;font-size:9px;color:rgba(0,0,0,.35);padding:0 6px}
+.mapbox .leaflet-control-attribution a{color:inherit}
 .mapbox{background:var(--card);border-radius:26px;padding:12px}
 #map{height:clamp(360px,52vh,560px);border-radius:18px;z-index:0}
 .mk{background:#fff;border-radius:14px;padding:7px 12px;font-weight:700;font-size:14px;color:var(--ink);box-shadow:0 3px 14px rgba(1,46,69,.25);white-space:nowrap;position:relative;display:inline-block;transform:translate(-50%,-100%);margin-top:-8px}
@@ -494,7 +496,8 @@ function drawMap() {
   const el = $('#map'); if (!el || !window.L) return;
   if (map) { map.remove(); map = null; }
   map = L.map(el, {scrollWheelZoom: false}).setView([55.72, 37.55], 10);
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© участники OpenStreetMap'}).addTo(map);
+  map.attributionControl.setPrefix(false);   // без «Leaflet» и флажка; подпись OSM обязательна по их правилам — делаем её едва заметной
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 18, attribution: '© OpenStreetMap'}).addTo(map);
   const pts = [];
   Object.values(PRJ).forEach(p => {
     if (!p.lat) return; pts.push([p.lat, p.lng]);
