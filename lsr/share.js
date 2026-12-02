@@ -141,6 +141,11 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sp-pages img{border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);background:#fff;flex:none}
 .sp.story .sp-pages img{height:min(calc(100vh - 150px),900px);max-width:calc(100vw - 32px);aspect-ratio:9/16;object-fit:contain}
 .sp.pdf .sp-pages img{width:min(720px,calc(100vw - 32px));border-radius:8px}
+.sp-tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;max-width:calc(100vw - 32px)}
+.sp-tabs button{border:0;border-radius:999px;padding:8px 14px;font-weight:700;font-size:14px;background:rgba(255,255,255,.18);color:#fff;white-space:nowrap}
+.sp-tabs button.on{background:#fff;color:var(--ink)}
+.sp.story.has-tabs .sp-pages{max-height:calc(100vh - 215px)}
+.sp.story.has-tabs .sp-pages img{height:min(calc(100vh - 215px),860px)}
 .sp-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .sp-bar button{border:0;border-radius:14px;padding:11px 18px;font-weight:700;font-size:15px;white-space:nowrap}
 .sp-main{background:var(--accent);color:#fff}
@@ -295,14 +300,18 @@ async function makePdf(f) {
 /* ---------- Сторис 1080×1920 (в стиле макета «Простор»: светлый фон, синий заголовок, персиковые плашки) ---------- */
 const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c89c', orange: '#f28a2e', strikeRed: '#e0262f'};
 
+// варианты сторис для этой квартиры (если у ЖК есть свои УТП)
+const storyVariants = f => (CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0);
 // главное преимущество — заголовок над планировкой
-function storyHeadline(f, p) {
+function storyHeadline(f, p, v) {
+  if (v) return v.title;
   if (f.dk && f.dk < NOWQ) return 'КВАРТИРА В ГОТОВОМ ДОМЕ!';
   if (f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f).replace(' и ', ' + ')}!`;
   return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
 // второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
-function storyPerk(f) {
+function storyPerk(f, v) {
+  if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
   if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
@@ -340,11 +349,12 @@ function iconHouse(c, x, y, s) {   // дом линиями в цвет брен
   c.rect(x + s * .42, y + s * .62, s * .16, s * .28); c.stroke(); c.restore();
 }
 
-async function makeStory(f) {
+async function makeStory(f, vi = 0) {
   await fontsReady();
   const p = PRJ[f.p];
   const [rawPlan, logo, photo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(p.photos[0])]);
   const plan = planOnly(rawPlan);
+  const variants = storyVariants(f), variant = variants[vi];
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -366,14 +376,14 @@ async function makeStory(f) {
   if (logo) contain(c, logo, cx - 180, 46, 360, 100);
 
   // заголовок-преимущество
-  const hl = fitLines(c, storyHeadline(f, p), W - 110, 128, 900);
+  const hl = fitLines(c, storyHeadline(f, p, variant), W - 110, 128, 900);
   const lh = hl.size * 1.02;
   hl.lines.forEach((l, i) => text(c, l, cx, 168 + hl.size * 0.82 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
   let y = 168 + hl.lines.length * lh + 26;
 
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perk = fitLines(c, storyPerk(f), 760, 84, 900);
+  const perk = fitLines(c, storyPerk(f, variant), 760, 84, 900);
   const perkH = perk.lines.length > 1 ? 190 : 132;
   const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
   const priceH = cond ? 272 : 230;
@@ -424,17 +434,20 @@ async function makeStory(f) {
   });
 
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  filePreview({kind: 'story', blob, name: fileBase(f) + '_stories.png', pages: [URL.createObjectURL(blob)]});
+  filePreview({kind: 'story', blob, name: fileBase(f) + (variant ? '_' + variant.tab.replace(/ /g, '_') : '') + '_stories.png', pages: [URL.createObjectURL(blob)],
+    tabs: variants.map(v => v.tab), active: vi, onTab: i => makeStory(f, i)});
 }
 
 /* Окно предпросмотра: сначала смотрим, потом «Скачать» / «Поделиться» (или просто скриншот) */
-function filePreview({kind, blob, name, pages}) {
-  document.querySelector('.sp')?.remove();
+let closePreview = null;
+function filePreview({kind, blob, name, pages, tabs = [], active = 0, onTab}) {
+  closePreview?.();
   const type = kind === 'pdf' ? 'application/pdf' : 'image/png';
   const file = new File([blob], name, {type});
   const canShare = matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files: [file]});
-  const el = document.createElement('div'); el.className = 'sp ' + kind;
+  const el = document.createElement('div'); el.className = 'sp ' + kind + (tabs.length > 1 ? ' has-tabs' : '');
   el.innerHTML = `<div class="sp-box" role="dialog" aria-modal="true" aria-label="${kind === 'pdf' ? 'PDF-предложение' : 'Сторис 9:16'}">
+      ${tabs.length > 1 ? `<div class="sp-tabs">${tabs.map((t, i) => `<button class="${i === active ? 'on' : ''}" data-tab="${i}">${t}</button>`).join('')}</div>` : ''}
       <div class="sp-pages">${pages.map((u, i) => `<img src="${u}" alt="${kind === 'pdf' ? 'Страница ' + (i + 1) : 'Макет сторис 9:16'}">`).join('')}</div>
       <div class="sp-bar">
         ${canShare ? '<button class="sp-main" data-sp="share">Поделиться / сохранить</button>' : ''}
@@ -443,10 +456,14 @@ function filePreview({kind, blob, name, pages}) {
       </div>
       <div class="sp-hint">${kind === 'pdf' ? `${pages.length} ${pages.length > 1 ? 'страницы' : 'страница'} A4 — сохранится в «Загрузки».` : canShare ? 'Можно также удержать палец на картинке и выбрать «Сохранить в Фото».' : 'Файл 1080×1920 — сохранится в «Загрузки».'}</div>
     </div>`;
-  const close = () => { el.remove(); pages.forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u)); document.removeEventListener('keydown', esc, true); };
+  const close = () => { closePreview = null; el.remove(); pages.forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u)); document.removeEventListener('keydown', esc, true); };
+  closePreview = close;
   const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', esc, true);
   el.addEventListener('click', async e => {
+    e.stopPropagation();
+    const tb = e.target.closest('[data-tab]');
+    if (tb) { if (+tb.dataset.tab !== active) { tb.textContent = 'Рисую…'; onTab(+tb.dataset.tab); } return; }
     const b = e.target.closest('[data-sp]');
     if (!b) { if (e.target === el) close(); return; }
     if (b.dataset.sp === 'close') return close();
