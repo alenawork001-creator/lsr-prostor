@@ -9,15 +9,6 @@ const SH = {
 };
 
 /* ---------- расчёты ---------- */
-function mortgagePlans(f) {
-  const M = CONFIG.mortgage; if (!M) return [];
-  const loan = Math.round(f.fp * (1 - M.down / 100));
-  return M.programs.map(pr => {
-    const r = pr.rate / 100 / 12, n = (pr.years || M.years) * 12;
-    const pay = r ? loan * r / (1 - Math.pow(1 + r, -n)) : loan / n;
-    return {name: pr.name, note: pr.note || '', rate: pr.rate, years: pr.years || M.years, down: Math.round(f.fp * M.down / 100), downPct: M.down, loan, pay: Math.round(pay)};
-  });
-}
 function installmentPlan(f) {
   const r = ruleFor(CONFIG.installments, f); if (!r) return null;
   const now = Math.round(f.fp * r.first / 100);
@@ -182,44 +173,28 @@ async function makePdf(f) {
   y += Math.max(lines.length * 19, th - 16) + 14;
 
   // способы покупки
-  text(c, 'Как купить', M, y + 4, {size: 15, weight: 900});
-  y += 16;
-  const cw = (W - 2 * M - 14) / 2, ch = H - 64 - y;
-  // ипотека
-  rr(c, M, y, cw, ch, 16, SH.blueSoft);
-  text(c, 'В ипотеку', M + 16, y + 24, {size: 13, weight: 900, color: SH.blueDark});
-  const mp = mortgagePlans(f);
-  if (mp.length) {
-    text(c, `Взнос ${mp[0].downPct}% — ${fmt(mp[0].down)}, кредит ${fmt(mp[0].loan)}`, M + 16, y + 42, {size: 9.5, color: SH.muted, max: cw - 32});
-    const rowH2 = Math.min(44, (ch - 64) / mp.length);
-    mp.forEach((m, i) => {
-      const yy = y + 52 + i * rowH2;
-      rr(c, M + 10, yy, cw - 20, rowH2 - 6, 10, SH.white);
-      text(c, `${m.name} · ${m.rate.toLocaleString('ru-RU')}%`, M + 20, yy + 15, {size: 10, weight: 700, max: cw - 40});
-      text(c, `на ${m.years} лет${m.note ? ' · ' + m.note : ''}`, M + 20, yy + 28, {size: 8.5, color: SH.muted, max: cw - 130});
-      text(c, fmt(m.pay), M + cw - 20, yy + 18, {size: 12, weight: 900, color: SH.blueDark, align: 'right'});
-      text(c, 'в месяц', M + cw - 20, yy + 30, {size: 8.5, color: SH.muted, align: 'right'});
-    });
-  } else wrap(c, 'Расчёт ипотеки — по запросу у менеджера.', M + 16, y + 46, cw - 32, 13, {size: 10, color: SH.muted});
-  // рассрочка
-  const ix = M + cw + 14;
-  rr(c, ix, y, cw, ch, 16, SH.accentSoft);
-  text(c, 'В рассрочку', ix + 16, y + 24, {size: 13, weight: 900, color: SH.accentInk});
+  // рассрочка (ипотеку не показываем)
   const ip = installmentPlan(f);
+  const bw2 = W - 2 * M, bh2 = ip ? 150 : 64;
+  rr(c, M, y, bw2, bh2, 16, SH.accentSoft);
+  text(c, ip ? `Рассрочка ${ip.first}% / ${100 - ip.first}% на ${ip.months} ${monthWord(ip.months)}` : 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
   if (ip) {
-    text(c, `${ip.first}% / ${100 - ip.first}% на ${ip.months} ${monthWord(ip.months)}, без удорожания`, ix + 16, y + 42, {size: 9.5, color: SH.muted, max: cw - 32});
-    [[`Сейчас · ${ip.first}%`, fmt(ip.now)], [`Через ${ip.months} ${monthWord(ip.months)} · ${100 - ip.first}%`, fmt(ip.rest)]].forEach(([k, v], i) => {
-      const yy = y + 52 + i * 40;
-      rr(c, ix + 10, yy, cw - 20, 34, 10, SH.white);
-      text(c, k, ix + 20, yy + 21, {size: 10, weight: 700, max: cw - 130});
-      text(c, v, ix + cw - 20, yy + 22, {size: 12, weight: 900, color: SH.accentInk, align: 'right'});
+    text(c, 'Без удорожания: считается от итоговой цены со скидкой, промежуточных платежей нет.', M + 18, y + 44, {size: 9.5, color: SH.muted, max: bw2 - 36});
+    const cw3 = (bw2 - 20 - 16) / 3;
+    [[`Сейчас · ${ip.first}%`, fmt(ip.now), 'первоначальный взнос'],
+     [`Через ${ip.months} ${monthWord(ip.months)} · ${100 - ip.first}%`, fmt(ip.rest), `ориентир ${ip.date}`],
+     ['Итого', fmt(f.fp), 'как при 100% оплате']].forEach(([k, v, n], i) => {
+      const xx = M + 10 + i * (cw3 + 8);
+      rr(c, xx, y + 56, cw3, 82, 12, SH.white);
+      text(c, k, xx + 12, y + 76, {size: 9.5, color: SH.muted, max: cw3 - 24});
+      text(c, v, xx + 12, y + 104, {size: 15, weight: 900, color: i === 2 ? SH.ink : SH.accentInk, max: cw3 - 24});
+      text(c, n, xx + 12, y + 124, {size: 8.5, color: SH.muted, max: cw3 - 24});
     });
-    wrap(c, `Остаток одним платежом, ориентир ${ip.date} при брони сегодня. Итого ${fmt(f.fp)} — как при 100% оплате.`, ix + 16, y + 142, cw - 32, 12, {size: 8.5, color: SH.muted});
-  } else wrap(c, CONFIG.installmentText || 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».', ix + 16, y + 46, cw - 32, 14, {size: 10, color: SH.muted});
+  } else wrap(c, CONFIG.installmentText || 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».', M + 18, y + 46, bw2 - 36, 13, {size: 10, color: SH.muted});
 
   // подвал
   c.fillStyle = SH.line; c.fillRect(M, H - 46, W - 2 * M, 1);
-  wrap(c, `Цены и наличие — по данным застройщика на ${new Date(DATA.updated).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})}. Не является публичной офертой. Платёж по ипотеке — ориентировочный, итоговые условия определяет банк. ID квартиры ${f.id}.`, M, H - 32, W - 2 * M, 11, {size: 8, color: SH.muted});
+  wrap(c, `Цены и наличие — по данным застройщика на ${new Date(DATA.updated).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})}. Не является публичной офертой. ID квартиры ${f.id}.`, M, H - 32, W - 2 * M, 11, {size: 8, color: SH.muted});
 
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   const doc = new window.jspdf.jsPDF({unit: 'pt', format: 'a4', compress: true});
@@ -264,7 +239,6 @@ function storyHeadline(f, p) {
 function storyPerk(f) {
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   const ip = installmentPlan(f); if (ip) return `РАССРОЧКА ${ip.first}/${100 - ip.first}`;
-  const mp = mortgagePlans(f)[0]; if (mp) return `ИПОТЕКА ОТ ${(Math.round(mp.pay / 1000)).toLocaleString('ru-RU')} ТЫС/МЕС`;
   return `СДАЧА ${f.d.toUpperCase()}`;
 }
 // подбираем размер шрифта, чтобы строки влезли по ширине; не больше 2 строк

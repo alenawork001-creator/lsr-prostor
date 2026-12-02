@@ -340,7 +340,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=4" defer></script>
+<script src="share.js?v=5" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -364,10 +364,6 @@ const CONFIG = {
   installments: [
     {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', first: 70, months: 6}
   ],
-  // Ипотека для PDF и сторис: взнос down% от итоговой цены, платёж — аннуитет. Ставки — уточнить и поправить здесь.
-  mortgage: {down: 20, years: 30, programs: [
-    {name: 'Семейная ипотека', rate: 6, note: 'семьи с детьми до 6 лет'}
-  ]},
   installmentText: 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».'
 };
 /* ========================================================================================= */
