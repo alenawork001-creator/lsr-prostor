@@ -383,7 +383,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=15" defer></script>
+<script src="share.js?v=16" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -414,7 +414,7 @@ const CONFIG = {
     {project: 'ЗИЛАРТ', houses: ['Дом 21', 'дом 33'], first: 30, monthly: 50000, months: 6},
     {project: 'ЗИЛАРТ', houses: ['Дом 21'], first: 50, monthly: 50000, until: '2027-10', extra: 2},
     {project: 'ЗИЛАРТ', houses: ['дом 33'], first: 50, monthly: 50000, until: '2027-09'},
-    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 70, months: 6}        // ГРАНД: только эта программа; без удорожания, суммируется со всеми скидками
+    {project: 'ЗИЛАРТ', houses: ['Дом 18', 'дом 33'], first: 70, months: 6}   // без удорожания, со всеми скидками; в ГРАНД это единственная программа
   ],
   // МАРК (дом 33): агентская скидка 5% действует только за наличные или при взносе от fullFrom %.
   // При рассрочке с меньшим взносом скидка от цены спецпредложения — pct %.

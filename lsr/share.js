@@ -223,7 +223,8 @@ async function makePdf(f) {
   // рассрочка (ипотеку не показываем): таблица всех программ для этой квартиры
   const L = installmentPlans(f), bw2 = W - 2 * M;
   if (L.length) {
-    const rh = 22, extra = L.find(x => x.extra), bh2 = 54 + L.length * rh + (extra ? 30 : 18);
+    const rh = 22, extra = L.find(x => x.extra), twoPrices = L.some(x => x.disc) && L.some(x => !x.disc);
+    const bh2 = 54 + L.length * rh + (extra ? 30 : 18) + (twoPrices ? 12 : 0);
     rr(c, M, y, bw2, bh2, 16, SH.accentSoft);
     text(c, 'Рассрочка', M + 16, y + 22, {size: 13, weight: 900, color: SH.accentInk});
     const col = [M + 18, M + 212, M + 318, M + 420, M + bw2 - 16];
@@ -240,8 +241,14 @@ async function makePdf(f) {
     });
     let ny = y + 48 + L.length * rh + 11;
     if (extra) { text(c, `* Суммируется со скидкой до ${extra.extra}%: ещё до −${fmt(extra.extraCut)}.`, M + 16, ny, {size: 9, weight: 700, color: SH.accentInk, max: bw2 - 32}); ny += 13; }
-    const dsc = L[0].disc;     // у программ с меньшим взносом своя скидка и своя цена
-    text(c, `${L.every(x => !x.monthly) ? 'Без удорожания, промежуточных платежей нет. ' : ''}Расчёт от цены ${fmt(L[0].price)}${dsc ? ` (скидка ${dsc}% от спецпредложения)` : ''} при брони сегодня.`, M + 16, ny, {size: dsc ? 9 : 8.5, weight: dsc ? 700 : 400, color: dsc ? SH.accentInk : SH.muted, max: bw2 - 32});
+    // у программ с меньшим взносом бывает своя скидка и своя цена — подписываем каждую группу
+    const low = L.filter(x => x.disc), full = L.filter(x => !x.disc);
+    const names = g => 'Взнос ' + g.map(x => x.first + '%').join(', ');
+    const plain = {size: 8.5, color: SH.muted, max: bw2 - 32}, bold = {size: 9, weight: 700, color: SH.accentInk, max: bw2 - 32};
+    if (low.length) {
+      text(c, `${names(low)} — от цены ${fmt(low[0].price)} (скидка ${low[0].disc}% от спецпредложения).`, M + 16, ny, bold);
+      if (full.length) { ny += 13; text(c, `${names(full)} — от цены ${fmt(full[0].price)}${f.steps.length ? ` (скидка ${f.steps[0].pct}%)` : ''}, без удорожания.`, M + 16, ny, bold); }
+    } else text(c, `${L.every(x => !x.monthly) ? 'Без удорожания, промежуточных платежей нет. ' : ''}Расчёт от цены ${fmt(L[0].price)} при брони сегодня.`, M + 16, ny, plain);
   } else {
     rr(c, M, y, bw2, 64, 16, SH.accentSoft);
     text(c, 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
