@@ -386,7 +386,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=20" defer></script>
+<script src="share.js?v=22" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -398,6 +398,17 @@ const CONFIG = {
       {tab: 'Престижный ЮЗАО', title: 'ПРЕСТИЖНЫЙ ЮЗАО!'}
     ]
   },
+  // фото для фона сторис: уличный вид ЖК, который хорошо смотрится в вертикальном кадре; x — какую часть по ширине брать (0…1)
+  storyPhoto: {
+    'ЗИЛАРТ': {src: 'photos/ef999ed106f95481.jpg', x: 0.55},
+    'Лучи': {src: 'photos/98cc514768857731.jpg', x: 0.6},
+    'ВЕЙВ': {src: 'photos/0269f9eca84369b6.jpg', x: 0.25},
+    'Парксайд': {src: 'photos/da005a3b2f374bca.jpg', x: 0.5},
+    'Дмитровское небо': {src: 'photos/5f57f3467ac171c4.jpg', x: 0.45},
+    'Обручева 30': {src: 'photos/fd4291e7c6e29a31.jpg', x: 0.5}
+  },
+  // квартиры выше этого этажа получают в сторис плашку «Видовая планировка»
+  viewAboveFloor: 15, viewLabel: 'ВИДОВАЯ ПЛАНИРОВКА',
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000

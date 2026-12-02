@@ -352,25 +352,26 @@ function iconHouse(c, x, y, s) {   // дом линиями в цвет брен
 async function makeStory(f, vi = 0) {
   await fontsReady();
   const p = PRJ[f.p];
-  const [rawPlan, logo, photo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(p.photos[0])]);
+  const bg = CONFIG.storyPhoto?.[p.name];
+  const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
+  const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;   // если выбранного фото нет — первое из ЖК
   const plan = planOnly(rawPlan);
   const variants = storyVariants(f), variant = variants[vi];
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
 
-  // фон: фото ЖК, сильно высветленное
+  // фон: уличное фото ЖК на весь кадр, высветлено только там, где идут заголовок и карточки
   c.fillStyle = '#f4f7fb'; c.fillRect(0, 0, W, H);
   if (photo) {
-    const k = Math.max(W / photo.naturalWidth, H / photo.naturalHeight);
-    c.save(); c.filter = 'blur(3px)'; c.drawImage(photo, (W - photo.naturalWidth * k) / 2, (H - photo.naturalHeight * k) / 2, photo.naturalWidth * k, photo.naturalHeight * k); c.restore();
+    const k = Math.max(W / photo.naturalWidth, H / photo.naturalHeight), iw = photo.naturalWidth * k, ih = photo.naturalHeight * k;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(photo, -(iw - W) * (bgX ?? 0.5), (H - ih) / 2, iw, ih);
   }
   const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(255,255,255,.72)'); g.addColorStop(.45, 'rgba(255,255,255,.82)'); g.addColorStop(1, 'rgba(255,255,255,.95)');
+  g.addColorStop(0, 'rgba(255,255,255,.90)'); g.addColorStop(.2, 'rgba(255,255,255,.78)'); g.addColorStop(.32, 'rgba(255,255,255,.22)');
+  g.addColorStop(.75, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,.35)');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
-  const side = c.createLinearGradient(0, 0, W, 0);   // середина светлее, края с фото видны
-  side.addColorStop(0, 'rgba(255,255,255,0)'); side.addColorStop(.25, 'rgba(255,255,255,.55)'); side.addColorStop(.75, 'rgba(255,255,255,.55)'); side.addColorStop(1, 'rgba(255,255,255,0)');
-  c.fillStyle = side; c.fillRect(0, 0, W, H);
 
   // логотип
   if (logo) contain(c, logo, cx - 180, 46, 360, 100);
@@ -378,7 +379,9 @@ async function makeStory(f, vi = 0) {
   // заголовок-преимущество
   const hl = fitLines(c, storyHeadline(f, p, variant), W - 110, 128, 900);
   const lh = hl.size * 1.02;
+  c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
   hl.lines.forEach((l, i) => text(c, l, cx, 168 + hl.size * 0.82 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
+  c.restore();
   let y = 168 + hl.lines.length * lh + 26;
 
   // планировка
@@ -388,15 +391,21 @@ async function makeStory(f, vi = 0) {
   const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
   const priceH = cond ? 272 : 230;
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
-  const pw = 900, ph = Math.max(420, Math.min(800, H - y - below));
+  const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
-  if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24, pw - 48, ph - 48);
+  const view = f.fl > CONFIG.viewAboveFloor, top2 = view ? 84 : 0;        // под плашку «Видовая планировка» оставляем место сверху
+  if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24 + top2, pw - 48, ph - 48 - top2);
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
+  if (view) {
+    font(c, 36, 900); const vw = c.measureText(CONFIG.viewLabel).width + 56, vx = f.bk ? cx - pw / 2 + 24 : cx - vw / 2;
+    rr(c, vx, y + 24, vw, 68, 34, ST.orange);
+    text(c, CONFIG.viewLabel, vx + vw / 2, y + 71, {size: 36, weight: 900, color: '#fff', align: 'center'});
+  }
   if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
   y += ph + 36;
 
   // цена застройщика (зачёркнута) и цена с нашей скидкой
-  const bw = 940, bx = cx - bw / 2;
+  const bw = 900, bx = cx - bw / 2;
   if (old) {
     shadowCard(c, bx + 20, y, bw - 40, 150, 32, '#fff', SH.line);
     const l1 = 'Стоимость на сайте', l2 = 'застройщика';
@@ -415,13 +424,13 @@ async function makeStory(f, vi = 0) {
   y += priceH + 34;
 
   // второе преимущество
-  rr(c, cx - 420, y, 840, perkH, 50, ST.peach);
+  rr(c, cx - 400, y, 800, perkH, 50, ST.peach);
   const pls = perk.lines.length, plh = perk.size * 1.1;
   perk.lines.forEach((l, i) => text(c, l, cx, y + perkH / 2 + perk.size * 0.36 + (i - (pls - 1) / 2) * plh, {size: perk.size, weight: 900, color: ST.blue, align: 'center', max: 780}));
   y += perkH + 52;
 
   // две карточки
-  const cw = 460, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
+  const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
   [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
    [c2, iconHouse, due(f) === 'Дом сдан' ? 'Дом сдан' : `Сдача ${Math.floor(f.dk / 10) || f.d} г.`, '']].forEach(([x, icon, t1, t2]) => {
     shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
