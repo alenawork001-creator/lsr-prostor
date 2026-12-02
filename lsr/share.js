@@ -88,7 +88,9 @@ function planOnly(im) {
       if (n > bestN) { bestN = n; best = id; }
     }
     if (!best || bestN < N * 0.02) return trimWhite(im);
-    const keep0 = new Uint8Array(N); for (let i = 0; i < N; i++) keep0[i] = lab[i] === best ? 1 : 0;
+    // у двухуровневых квартир два крупных куска — оставляем все, что не меньше трети самого большого
+    const sizes = new Int32Array(id + 1); for (let i = 0; i < N; i++) sizes[lab[i]]++;
+    const keep0 = new Uint8Array(N); for (let i = 0; i < N; i++) keep0[i] = lab[i] && sizes[lab[i]] >= bestN * 0.35 ? 1 : 0;
     const keep = dilate(keep0, 5);                 // возвращаем тонкие детали у стен: окна, двери, мебель
     // закрашиваем белым всё вне квартиры на полном разрешении
     const o = document.createElement('canvas'); o.width = W0; o.height = H0;
@@ -366,7 +368,85 @@ function iconHouse(c, x, y, s) {   // дом линиями в цвет брен
   c.rect(x + s * .42, y + s * .62, s * .16, s * .28); c.stroke(); c.restore();
 }
 
+/* ---------- особый макет сторис (CONFIG.specialStories): тёмный фон с фото, золотые акценты ---------- */
+async function makeSpecialStory(f, spec) {
+  await fontsReady();
+  const p = PRJ[f.p], bg = CONFIG.storyPhoto?.[p.name];
+  const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
+  const photo = bgPhoto || await loadImg(p.photos[0]), plan = planOnly(rawPlan);
+  const W = 1080, H = 1920, cx = W / 2, GOLD = '#e9c481', NIGHT = '8,20,38';
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const c = cv.getContext('2d');
+
+  c.fillStyle = `rgb(${NIGHT})`; c.fillRect(0, 0, W, H);
+  if (photo) {
+    const k = Math.max(W / photo.naturalWidth, H / photo.naturalHeight), iw = photo.naturalWidth * k, ih = photo.naturalHeight * k;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(photo, -(iw - W) * (bgPhoto ? bg.x : 0.5), (H - ih) / 2, iw, ih);
+  }
+  const g = c.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, `rgba(${NIGHT},.80)`); g.addColorStop(.3, `rgba(${NIGHT},.55)`); g.addColorStop(.65, `rgba(${NIGHT},.45)`); g.addColorStop(1, `rgba(${NIGHT},.88)`);
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+  rr(c, cx - 200, 44, 400, 112, 56, '#fff');
+  if (logo) contain(c, logo, cx - 165, 60, 330, 80);
+
+  c.save(); c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = 24;
+  text(c, spec.overline, cx, 232, {size: 36, weight: 900, color: GOLD, align: 'center', max: W - 120});
+  const hl = fitLines(c, spec.title, W - 120, 100, 900), lh = hl.size * 1.08;
+  hl.lines.forEach((l, i) => text(c, l, cx, 262 + hl.size * 0.86 + i * lh, {size: hl.size, weight: 900, color: '#fff', align: 'center', max: W - 100}));
+  c.restore();
+  let y = 262 + hl.lines.length * lh + 34;
+
+  // факты о квартире — золотые «таблетки» в один ряд
+  const chips = [...spec.chips, `${f.fl} этаж`, area(f.a)];
+  let size = 34, widths;
+  for (;; size--) { font(c, size, 700); widths = chips.map(t => c.measureText(t).width + 44); if (widths.reduce((a, w) => a + w, 0) + 14 * (chips.length - 1) <= W - 80 || size < 24) break; }
+  let x = cx - (widths.reduce((a, w) => a + w, 0) + 14 * (chips.length - 1)) / 2;
+  chips.forEach((t, i) => {
+    rr(c, x, y, widths[i], 68, 34, `rgba(${NIGHT},.55)`); c.strokeStyle = GOLD; c.lineWidth = 2.5; c.beginPath(); c.roundRect(x, y, widths[i], 68, 34); c.stroke();
+    text(c, t, x + widths[i] / 2, y + 34 + size * 0.36, {size, weight: 700, color: '#fff', align: 'center'});
+    x += widths[i] + 14;
+  });
+  y += 68 + 30;
+
+  // планировка (оба уровня)
+  const ph = 1340 - y, pw = 920;
+  shadowCard(c, cx - pw / 2, y, pw, ph, 40, '#fff');
+  if (plan) contain(c, plan, cx - pw / 2 + 30, y + 26, pw - 60, ph - 52);
+  else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
+  if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
+  y = 1366;
+
+  // цены
+  const bw = 920, bx = cx - bw / 2, old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
+  if (old) {
+    text(c, 'Стоимость на сайте застройщика', bx + 20, y + 44, {size: 32, weight: 700, color: '#dbe6f3', max: 520});
+    const ow = text(c, fmt(old), bx + bw - 20, y + 44, {size: 42, weight: 700, color: '#fff', align: 'right', max: 340});
+    c.save(); c.strokeStyle = ST.strikeRed; c.lineWidth = 5; c.lineCap = 'round'; c.beginPath(); c.moveTo(bx + bw - 26 - ow, y + 34); c.lineTo(bx + bw - 14, y + 24); c.stroke(); c.restore();
+  }
+  y += 74;
+  const gold = c.createLinearGradient(bx, y, bx + bw, y + 250); gold.addColorStop(0, '#fbeccb'); gold.addColorStop(1, '#e9c481');
+  shadowCard(c, bx, y, bw, 244, 40, gold);
+  text(c, f.steps.length ? `Стоимость с НАШЕЙ СКИДКОЙ ${discLabel(f)}` : 'Стоимость квартиры', cx, y + 70, {size: 42, weight: 900, color: ST.ink, align: 'center', max: bw - 70});
+  text(c, fmt(f.fp), cx, y + 196, {size: 136, weight: 900, color: ST.ink, align: 'center', max: bw - 70});
+  y += 244 + 36;
+
+  const cw = 448, ch = 140, gap = 24;
+  [[cx - cw - gap / 2, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'], [cx + gap / 2, iconHouse, ...handover(f)]].forEach(([x0, icon, t1, t2]) => {
+    shadowCard(c, x0, y, cw, ch, 32, 'rgba(255,255,255,.94)');
+    icon(c, x0 + 30, y + ch / 2 - 40, 80);
+    c.fillStyle = '#c99c4f'; c.fillRect(x0 + 136, y + 34, 4, ch - 68);
+    if (t2) { text(c, t1, x0 + 162, y + ch / 2 - 6, {size: 38, weight: 900, color: ST.ink, max: cw - 184}); text(c, t2, x0 + 162, y + ch / 2 + 40, {size: 30, weight: 700, color: SH.muted, max: cw - 184}); }
+    else text(c, t1, x0 + 162, y + ch / 2 + 14, {size: 40, weight: 900, color: ST.ink, max: cw - 184});
+  });
+
+  const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
+  filePreview({kind: 'story', blob, name: fileBase(f) + '_пентхаус_stories.png', pages: [URL.createObjectURL(blob)]});
+}
+
 async function makeStory(f, vi = 0) {
+  if (CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
   await fontsReady();
   const p = PRJ[f.p];
   const bg = CONFIG.storyPhoto?.[p.name];
