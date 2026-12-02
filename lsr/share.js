@@ -95,8 +95,19 @@ function loadScript(src) {
 }
 function download(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+  document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
+// стили окна предпросмотра сторис
+document.head.insertAdjacentHTML('beforeend', `<style>
+.sp{position:fixed;inset:0;z-index:2000;background:rgba(1,46,69,.72);display:flex;align-items:center;justify-content:center;padding:16px}
+.sp-box{display:flex;flex-direction:column;align-items:center;gap:12px;max-height:100%}
+.sp-box img{height:min(calc(100vh - 150px),900px);max-width:calc(100vw - 32px);aspect-ratio:9/16;object-fit:contain;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);background:#fff}
+.sp-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.sp-bar button{border:0;border-radius:14px;padding:11px 18px;font-weight:700;font-size:15px;white-space:nowrap}
+.sp-main{background:var(--accent);color:#fff}
+.sp-soft{background:#fff;color:var(--ink)}
+.sp-hint{color:#e3effb;font-size:13px;text-align:center}
+</style>`);
 
 /* ---------- PDF: страница A4 ---------- */
 async function makePdf(f) {
@@ -370,13 +381,36 @@ async function makeStory(f) {
   });
 
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  const name = fileBase(f) + '_stories.png';
+  storyPreview(blob, fileBase(f) + '_stories.png');
+}
+
+/* Окно предпросмотра сторис: посмотреть, затем скачать / поделиться или просто сделать скриншот */
+function storyPreview(blob, name) {
+  document.querySelector('.sp')?.remove();
+  const url = URL.createObjectURL(blob);
   const file = new File([blob], name, {type: 'image/png'});
-  // на телефоне — сразу «Поделиться» (Instagram, Telegram, сохранить в фото); на компьютере — скачивание
-  if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files: [file]})) {
-    try { await navigator.share({files: [file]}); return; } catch (e) { if (e.name === 'AbortError') return; }
-  }
-  download(blob, name);
+  const canShare = matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files: [file]});
+  const el = document.createElement('div'); el.className = 'sp';
+  el.innerHTML = `<div class="sp-box" role="dialog" aria-modal="true" aria-label="Сторис 9:16">
+      <img src="${url}" alt="Макет сторис 9:16">
+      <div class="sp-bar">
+        ${canShare ? '<button class="sp-main" data-sp="share">Поделиться / сохранить</button>' : ''}
+        <button class="${canShare ? 'sp-soft' : 'sp-main'}" data-sp="dl">Скачать PNG</button>
+        <button class="sp-soft" data-sp="close">Закрыть</button>
+      </div>
+      <div class="sp-hint">${canShare ? 'Можно также удержать палец на картинке и выбрать «Сохранить в Фото».' : 'Файл 1080×1920 — сохранится в «Загрузки».'}</div>
+    </div>`;
+  const close = () => { el.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', esc, true); };
+  const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc, true);
+  el.addEventListener('click', async e => {
+    const b = e.target.closest('[data-sp]');
+    if (!b) { if (e.target === el) close(); return; }
+    if (b.dataset.sp === 'close') return close();
+    if (b.dataset.sp === 'dl') { download(blob, name); b.textContent = 'Скачано ✓'; return; }
+    try { await navigator.share({files: [file]}); } catch (err) { if (err.name !== 'AbortError') download(blob, name); }
+  });
+  document.body.append(el);
 }
 
 /* ---------- кнопки в окне квартиры ---------- */
@@ -386,7 +420,7 @@ document.addEventListener('click', async e => {
   const f = BY[b.dataset.pdf || b.dataset.story]; if (!f || b.disabled) return;
   const label = b.innerHTML; b.disabled = true; b.classList.add('busy');
   b.querySelector('span').textContent = b.dataset.pdf ? 'Готовлю PDF…' : 'Рисую сторис…';
-  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f)); }
+  try { if (b.dataset.pdf) { await makePdf(f); toast('PDF скачан — ищите его в папке «Загрузки»'); } else await makeStory(f); }
   catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
   finally { b.disabled = false; b.classList.remove('busy'); b.innerHTML = label; }
 });
