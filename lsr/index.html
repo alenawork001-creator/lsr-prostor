@@ -383,7 +383,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=16" defer></script>
+<script src="share.js?v=17" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -645,7 +645,7 @@ function viewHome() {
   <div class="mapbox"><div id="map"></div></div>
   <div class="sechead"><h2>Жилые комплексы</h2></div>
   <div class="pgrid">${ps.map(pcard).join('')}</div>
-  <p class="foot">Данные — из партнёрского фида ЛСР, последнее изменение ${hhmm(DATA.updated)}. Перед бронью сверяйте наличие и цену у застройщика.</p>`;
+  <p class="foot">Обновлено ${hhmm(DATA.updated)}</p>`;
 }
 
 function pcard(p) {
@@ -705,7 +705,7 @@ function viewProject(pid) {
   <section class="card sel-head"><div class="eyebrow">ЛСР Москва · все ЖК</div><h1>${esc(p.name)}</h1><p>${esc(p.note)}</p></section>
   <section class="card filters" id="filters">${filtersHtml(p, F)}</section>
   <div id="flist">${flatList(p, F)}</div>
-  <p class="foot">Данные — из партнёрского фида ЛСР, последнее изменение ${hhmm(DATA.updated)}. Перед бронью сверяйте наличие и цену у застройщика.</p>`;
+  <p class="foot">Обновлено ${hhmm(DATA.updated)}</p>`;
   const g = p.photos.length ? `<div class="gal" data-i="0"><img src="${esc(p.photos[0])}" alt="${esc(p.name)}">${p.photos.length > 1 ? `<button class="gp" aria-label="Предыдущее фото">‹</button><button class="gn" aria-label="Следующее фото">›</button><span class="gcnt">1 / ${p.photos.length}</span>` : ''}<button class="gfull" data-photos aria-label="Открыть фото на весь экран"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>На весь экран</button></div>` : '';
   return `
   <div class="back"><a class="btn btn-soft" href="#home">‹ Все проекты</a></div>
@@ -722,7 +722,7 @@ function viewProject(pid) {
   ${managersBlock(p.name)}
   <section class="card filters" id="filters">${filtersHtml(p, F)}</section>
   <div id="flist">${flatList(p, F)}</div>
-  <p class="foot">Данные — из партнёрского фида ЛСР, последнее изменение ${hhmm(DATA.updated)}. Перед бронью сверяйте наличие и цену у застройщика.</p>`;
+  <p class="foot">Обновлено ${hhmm(DATA.updated)}</p>`;
 }
 
 // все фильтры, кроме комнат: по ним считаются цифры на кнопках комнат
@@ -807,7 +807,7 @@ function flatModal(f) {
         ${f.bk ? '<span class="fm-promo bk"><small>статус</small>Бронь</span>' : ''}
       </div>
       ${views.length > 1 ? `<div class="fm-views">${views.map(([k, l, u], i) => `<button class="${i ? '' : 'on'}" data-view="${esc(u)}">${l}</button>`).join('')}</div>` : ''}
-      <div class="fm-img">${f.img ? `<a href="${esc(f.img)}" class="zoom"><img src="${esc(f.img)}" alt="Планировка квартиры"></a>` : '<span class="fine">Планировки нет в фиде</span>'}</div>
+      <div class="fm-img">${f.img ? `<a href="${esc(f.img)}" class="zoom"><img src="${esc(f.img)}" alt="Планировка квартиры"></a>` : '<span class="fine">Планировки нет</span>'}</div>
       ${f.img ? `<a href="${esc(f.img)}" class="zoom fm-full"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Открыть планировку крупнее</a>` : ''}
     </div>
     <div class="fm-info">
@@ -844,7 +844,7 @@ function flatModal(f) {
       ${installmentBlock(f)}
       ${managersBlock(p.name)}
       ${termsBlock(p.name)}
-      <p class="fine" style="margin:0">Цены и наличие — из фида ЛСР на ${hhmm(DATA.updated)}. Перед бронью сверяйте у застройщика.</p>
+      <p class="fine" style="margin:0">Обновлено ${hhmm(DATA.updated)}</p>
     </div>
   </div>`;
 }

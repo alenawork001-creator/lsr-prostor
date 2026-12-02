@@ -177,7 +177,7 @@ async function makePdf(f) {
   const top = 146, ph = 330, pw = 330;
   rr(c, M, top, pw, ph, 16, SH.surface);
   if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, M + 14, top + 14, pw - 28, ph - 28); c.restore(); }
-  else text(c, 'Планировки нет в фиде', M + pw / 2, top + ph / 2, {size: 12, color: SH.muted, align: 'center'});
+  else text(c, 'Планировки нет', M + pw / 2, top + ph / 2, {size: 12, color: SH.muted, align: 'center'});
 
   const fx = M + pw + 14, fw = W - M - fx;
   const facts = [
@@ -257,7 +257,7 @@ async function makePdf(f) {
 
   // подвал
   c.fillStyle = SH.line; c.fillRect(M, H - 46, W - 2 * M, 1);
-  wrap(c, `Цены и наличие — по данным застройщика на ${new Date(DATA.updated).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})}. Не является публичной офертой. ID квартиры ${f.id}.`, M, H - 32, W - 2 * M, 11, {size: 8, color: SH.muted});
+  text(c, `Обновлено ${new Date(DATA.updated).toLocaleString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})}`, M, H - 28, {size: 8.5, color: SH.muted});
 
   if (!window.jspdf) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
   const doc = new window.jspdf.jsPDF({unit: 'pt', format: 'a4', compress: true});
