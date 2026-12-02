@@ -149,6 +149,7 @@ a.tile:hover{filter:brightness(.97)}
 .fparams{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
 .fparams .fin,.fparams .fb{width:100%;min-width:0;text-overflow:ellipsis;overflow:hidden}
 .fparams select.fin{padding-right:28px}
+@media (min-width:641px){.fparams select.queue{grid-column:span 2}}
 .fb,.btn,.badge,.dbadge,.chip,.metro,.fin,.flab{white-space:nowrap}
 select.fin{width:auto;max-width:100%}
 .fres{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -782,7 +783,20 @@ function viewProject(pid) {
 }
 
 // все фильтры, кроме комнат: по ним считаются цифры на кнопках комнат
-const matchExRooms = (f, F) => (!F.house || f.h === F.house) && (!F.jk || f.p === F.jk) &&
+const queueOf = h => /очередь (\d+)/i.exec(h)?.[1];
+const matchHouse = (f, v) => !v || (v.startsWith('q:') ? queueOf(f.h) === v.slice(2) : f.h === v);
+// если все корпуса ЖК названы по очередям — в фильтре показываем очереди, а не корпуса
+function houseSelect(p, F) {
+  const q = p.houses.map(queueOf);
+  if (q.every(Boolean)) {
+    const list = [...new Set(q)].sort();
+    if (list.length < 2) return '';
+    const label = n => { const fs = p.flats.filter(f => queueOf(f.h) === n); return `${n} очередь — ${fs.every(f => f.dk && f.dk < NOWQ) ? 'сдана' : fs[0].d}`; };
+    return `<select class="fin queue" data-f="house" aria-label="Очередь"><option value="">Все очереди</option>${list.map(n => `<option value="q:${n}" ${F.house === 'q:' + n ? 'selected' : ''}>${esc(label(n))}</option>`).join('')}</select>`;
+  }
+  return `<select class="fin" data-f="house"><option value="">Все корпуса</option>${p.houses.map(h => `<option ${F.house === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>`;
+}
+const matchExRooms = (f, F) => matchHouse(f, F.house) && (!F.jk || f.p === F.jk) &&
   (!F.pmax || f.fp <= F.pmax * 1e6) && (!F.amin || f.a >= +F.amin) && (!F.amax || f.a <= +F.amax) &&
   (!F.dec || f.dec === F.dec) && (!F.nobk || !f.bk);
 function applyFilters(p, F) {
@@ -809,7 +823,7 @@ function filtersHtml(p, F) {
   <div class="frow" id="frooms">${roomsHtml(p, F)}</div>
   <div class="frow"><span class="flab">Параметры</span><div class="fparams">
     ${p.multi && p.prjs.length > 1 ? `<select class="fin" data-f="jk"><option value="">Все ЖК</option>${p.prjs.map(x => `<option value="${x.id}" ${F.jk === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
-    ${p.houses.length > 1 ? `<select class="fin" data-f="house"><option value="">Все корпуса</option>${p.houses.map(h => `<option ${F.house === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>` : ''}
+    ${p.houses.length > 1 ? houseSelect(p, F) : ''}
     <input class="fin" data-f="pmax" type="number" min="0" step="0.5" placeholder="Цена до, млн" value="${esc(F.pmax)}">
     <input class="fin" data-f="amin" type="number" min="0" placeholder="Площадь от" value="${esc(F.amin)}">
     <input class="fin" data-f="amax" type="number" min="0" placeholder="до, м²" value="${esc(F.amax)}">
