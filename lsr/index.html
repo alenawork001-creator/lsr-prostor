@@ -428,8 +428,11 @@ function photoViewer(photos, start) {
     i = (k + photos.length) % photos.length;
     const u = photos[i];
     d.classList.add('loading'); im.style.opacity = 0;          // старое фото не показываем, пока грузится новое
-    im.onload = () => { if (im.src === u) { d.classList.remove('loading'); im.style.opacity = 1; } };
-    im.src = u;
+    const full = new URL(u, location.href).href;      // im.src всегда полный адрес, а в данных бывают относительные пути
+    const done = () => { if (im.src === full) { d.classList.remove('loading'); im.style.opacity = 1; } };
+    im.onload = done; im.onerror = done;
+    im.src = full;
+    if (im.complete && im.naturalWidth) done();
     d.querySelector('.pc').textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : '';
     pre(i + 1); pre(i - 1);
   };
