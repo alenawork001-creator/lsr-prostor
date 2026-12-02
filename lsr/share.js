@@ -192,10 +192,9 @@ async function makePdf(f) {
     text(c, String(v), fx, y + 28, {size: 12.5, weight: 700, max: fw});
     if (i < facts.length - 1) { c.fillStyle = SH.line; c.fillRect(fx, y + rowH - 2, fw, 1); }
   });
-  wrap(c, p.addr, M, top + ph + 18, W - 2 * M, 13, {size: 9.5, color: SH.muted});
 
   // цена
-  let y = top + ph + 34;
+  let y = top + ph + 30;
   const hasBase = f.mp && f.mp > f.pr;
   const lines = [];
   if (hasBase) lines.push(['Базовая цена сайта', fmt(f.mp), 'strike']);
