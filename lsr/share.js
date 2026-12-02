@@ -58,6 +58,56 @@ function contain(c, im, x, y, w, h) {
   c.imageSmoothingQuality = 'high';
   c.drawImage(im, x + (w - iw) / 2, y + (h - ih) / 2, iw, ih);
 }
+// Только сама квартира: всё лишнее (компас, табличка с номером, подписи) закрашиваем белым.
+// Квартира — самый большой сплошной кусок рисунка (стены + заливка комнат). Тонкие линии и текст
+// сначала «стираем» (эрозия), чтобы табличка не цеплялась к квартире выносной линией.
+function planOnly(im) {
+  if (!im) return null;
+  try {
+    const W0 = im.naturalWidth, H0 = im.naturalHeight, k = Math.min(1, 600 / Math.max(W0, H0));
+    const w = Math.max(1, Math.round(W0 * k)), h = Math.max(1, Math.round(H0 * k)), N = w * h;
+    const t = document.createElement('canvas'); t.width = w; t.height = h;
+    const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, w, h); x.drawImage(im, 0, 0, w, h);
+    const d = x.getImageData(0, 0, w, h).data;
+    const ink = new Uint8Array(N);
+    for (let i = 0; i < N; i++) {
+      const r = d[i * 4], g = d[i * 4 + 1], b = d[i * 4 + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+      if (0.3 * r + 0.59 * g + 0.11 * b < 236 || mx - mn > 10) ink[i] = 1;   // бледно-жёлтая заливка тоже часть квартиры
+    }
+    const SAT = m => { const S = new Int32Array((w + 1) * (h + 1)); for (let yy = 0; yy < h; yy++) { let row = 0; for (let xx = 0; xx < w; xx++) { row += m[yy * w + xx]; S[(yy + 1) * (w + 1) + xx + 1] = S[yy * (w + 1) + xx + 1] + row; } } return S; };
+    const sum = (S, xa, ya, xb, yb) => S[(yb + 1) * (w + 1) + xb + 1] - S[ya * (w + 1) + xb + 1] - S[(yb + 1) * (w + 1) + xa] + S[ya * (w + 1) + xa];
+    const erode = (m, r) => { const S = SAT(m), o = new Uint8Array(N), full = (2 * r + 1) ** 2;
+      for (let yy = r; yy < h - r; yy++) for (let xx = r; xx < w - r; xx++) if (sum(S, xx - r, yy - r, xx + r, yy + r) === full) o[yy * w + xx] = 1; return o; };
+    const dilate = (m, r) => { const S = SAT(m), o = new Uint8Array(N);
+      for (let yy = 0; yy < h; yy++) for (let xx = 0; xx < w; xx++) if (sum(S, Math.max(0, xx - r), Math.max(0, yy - r), Math.min(w - 1, xx + r), Math.min(h - 1, yy + r)) > 0) o[yy * w + xx] = 1; return o; };
+    const core = erode(ink, 1);
+    // самый большой связный кусок
+    const lab = new Int32Array(N), st = new Int32Array(N); let id = 0, best = 0, bestN = 0;
+    for (let i = 0; i < N; i++) {
+      if (!core[i] || lab[i]) continue;
+      id++; let sp = 0, n = 0; st[sp++] = i; lab[i] = id;
+      while (sp) { const j = st[--sp], xx = j % w; n++;
+        if (xx > 0 && core[j - 1] && !lab[j - 1]) { lab[j - 1] = id; st[sp++] = j - 1; }
+        if (xx < w - 1 && core[j + 1] && !lab[j + 1]) { lab[j + 1] = id; st[sp++] = j + 1; }
+        if (j >= w && core[j - w] && !lab[j - w]) { lab[j - w] = id; st[sp++] = j - w; }
+        if (j < N - w && core[j + w] && !lab[j + w]) { lab[j + w] = id; st[sp++] = j + w; } }
+      if (n > bestN) { bestN = n; best = id; }
+    }
+    if (!best || bestN < N * 0.02) return trimWhite(im);
+    const keep0 = new Uint8Array(N); for (let i = 0; i < N; i++) keep0[i] = lab[i] === best ? 1 : 0;
+    const keep = dilate(keep0, 5);                 // возвращаем тонкие детали у стен: окна, двери, мебель
+    // закрашиваем белым всё вне квартиры на полном разрешении
+    const o = document.createElement('canvas'); o.width = W0; o.height = H0;
+    const ox = o.getContext('2d'); ox.fillStyle = '#fff'; ox.fillRect(0, 0, W0, H0); ox.drawImage(im, 0, 0);
+    const D = ox.getImageData(0, 0, W0, H0), P = D.data;
+    for (let yy = 0; yy < H0; yy++) { const ly = Math.min(h - 1, Math.floor(yy * k)) * w;
+      for (let xx = 0; xx < W0; xx++) if (!keep[ly + Math.min(w - 1, Math.floor(xx * k))]) { const q = (yy * W0 + xx) * 4; P[q] = P[q + 1] = P[q + 2] = 255; P[q + 3] = 255; } }
+    ox.putImageData(D, 0, 0);
+    o.naturalWidth = W0; o.naturalHeight = H0;
+    return trimWhite(o);
+  } catch (e) { return trimWhite(im); }
+}
+
 // обрезаем белые поля вокруг планировки, чтобы она была крупнее
 function trimWhite(im) {
   if (!im) return null;
@@ -109,7 +159,7 @@ async function makePdf(f) {
   await fontsReady();
   const p = PRJ[f.p];
   const [rawPlan, logo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp')]);
-  const plan = trimWhite(rawPlan);
+  const plan = planOnly(rawPlan);
   const W = 595, H = 842, S = 3;                    // A4 в пунктах, рисуем в 3× для чёткости
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
   const c = cv.getContext('2d'); c.scale(S, S);
@@ -245,7 +295,7 @@ function storyHeadline(f, p) {
 function storyPerk(f) {
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   const ip = installmentPlan(f); if (ip) return `РАССРОЧКА ${ip.first}/${100 - ip.first}`;
-  const base = f.mp && f.mp > f.fp ? f.mp : f.pr;
+  const base = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : f.fp);   // та же цена, что зачёркнута выше
   if (base > f.fp) return `ВЫГОДА ${(Math.floor((base - f.fp) / 1e4) / 100).toLocaleString('ru-RU')} МЛН ₽`;
   return `${rooms(f).toUpperCase()} · ${area(f.a).toUpperCase()}`;
 }
@@ -285,7 +335,7 @@ async function makeStory(f) {
   await fontsReady();
   const p = PRJ[f.p];
   const [rawPlan, logo, photo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(p.photos[0])]);
-  const plan = trimWhite(rawPlan);
+  const plan = planOnly(rawPlan);
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -314,10 +364,10 @@ async function makeStory(f) {
 
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const below = 36 + (old ? 128 : 0) + 264 + 132 + 64 + 34 + 140 + 40;     // всё, что ниже планировки
-  const pw = 820, ph = Math.max(420, Math.min(760, H - y - below));
+  const below = 36 + (old ? 128 : 0) + 264 + 132 + 64 + 140 + 40;     // всё, что ниже планировки
+  const pw = 900, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
-  if (plan) contain(c, plan, cx - pw / 2 + 30, y + 30, pw - 60, ph - 60);
+  if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24, pw - 48, ph - 48);
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
   if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
   y += ph + 36;
@@ -326,7 +376,7 @@ async function makeStory(f) {
   const bw = 940, bx = cx - bw / 2;
   if (old) {
     shadowCard(c, bx + 20, y, bw - 40, 150, 32, '#fff', SH.line);
-    const l1 = f.steps.length ? 'Стоимость на сайте' : 'Базовая цена', l2 = 'застройщика';
+    const l1 = 'Стоимость на сайте', l2 = 'застройщика';
     text(c, l1, bx + 66, y + 66, {size: 36, weight: 700, color: ST.ink});
     text(c, l2, bx + 66, y + 108, {size: 36, weight: 700, color: ST.ink});
     c.fillStyle = ST.orange; c.fillRect(cx + 10, y + 40, 5, 70);
@@ -336,7 +386,7 @@ async function makeStory(f) {
     y += 128;
   }
   shadowCard(c, bx, y, bw, 230, 40, ST.peach);
-  text(c, f.steps.length ? 'Стоимость ' + CONFIG.discountWith.toUpperCase() : old ? 'Цена по спецпредложению' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
+  text(c, old ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
   y += 230 + 34;
 
@@ -346,9 +396,7 @@ async function makeStory(f) {
   text(c, perk, cx, y + 96, {size: 86, weight: 900, color: ST.blue, align: 'center', max: 780});
   y += 132 + 64;
 
-  // ЖК и две карточки
-  text(c, `ЖК ${p.name}`, cx, y, {size: 54, weight: 900, color: ST.ink, align: 'center', max: W - 120});
-  y += 34;
+  // две карточки
   const cw = 460, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
   [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
    [c2, iconHouse, due(f) === 'Дом сдан' ? 'Дом сдан' : `Сдача ${Math.floor(f.dk / 10) || f.d} г.`, '']].forEach(([x, icon, t1, t2]) => {
