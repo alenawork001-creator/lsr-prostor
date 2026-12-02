@@ -136,13 +136,17 @@ a.tile:hover{filter:brightness(.97)}
 
 .filters{display:flex;flex-direction:column;gap:12px}
 .frow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.flab{font-size:13px;color:var(--muted);min-width:70px}
+.flab{font-size:13px;color:var(--muted);min-width:78px}
+@media (max-width:640px){.frow{flex-direction:column;align-items:stretch}.frow .flab{min-width:0}.frow .fparams{grid-template-columns:repeat(2,minmax(0,1fr))}.frow .fparams select.fin{grid-column:1/-1}}
+@media (max-width:640px){#frooms{flex-direction:row;flex-wrap:wrap;align-items:center}#frooms .flab{width:100%}}
 .fb{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 13px;font-size:14px;font-weight:700}
 .fb.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .fb.zero:not(.on){opacity:.4;cursor:default}.fb.zero.on{background:var(--muted);border-color:var(--muted)}
 .fb i{font-style:normal;font-weight:400;opacity:.7;margin-left:4px;font-size:12px}
 .fin{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 12px;font-size:14px;width:110px;min-width:0}
-input.fin[data-f=pmax]{width:140px}input.fin[data-f=amin]{width:128px}input.fin[data-f=amax]{width:100px}
+.fparams{flex:1;min-width:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.fparams .fin,.fparams .fb{width:100%;min-width:0;text-overflow:ellipsis;overflow:hidden}
+.fparams select.fin{padding-right:28px}
 .fb,.btn,.badge,.dbadge,.chip,.metro,.fin,.flab{white-space:nowrap}
 select.fin{width:auto;max-width:100%}
 .fres{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -166,7 +170,7 @@ select.fin{width:auto;max-width:100%}
 .dbadge{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--accent-soft);color:#c2620a;line-height:18px;white-space:nowrap}
 .dbadge b{font-weight:900}
 .fc{container-type:inline-size}
-@container (max-width:250px){.dbadge .dl{display:none}.fc .old{font-size:12px}}
+@container (max-width:250px){.dbadge{white-space:normal;border-radius:12px;font-size:11.5px;line-height:15px;padding:4px 9px}.fc .old{font-size:12px}}
 .fc .prbox{display:flex;flex-direction:column;gap:2px;margin-top:auto}
 .fc .old{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
 .fc .old s{text-decoration-color:rgba(0,0,0,.35)}
@@ -343,7 +347,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=7" defer></script>
+<script src="share.js?v=8" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -357,11 +361,13 @@ const CONFIG = {
   pollSec: 60,           // как часто страница проверяет обновления, сек
   // Доп. скидки застройщика: применяются по очереди от цены сайта (спецпредложения).
   // house — часть названия корпуса из фида, project — название ЖК (можно указать одно из двух)
+  // Как называется скидка везде: на карточках, в окне квартиры, в PDF и сторис
+  discountName: 'Агентская скидка', discountWith: 'с агентской скидкой',
   discounts: [
     {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', steps: [12, 5]},  // ЗИЛАРТ ГРАНД (Дом 18): −12%, затем ещё −5% от получившейся суммы
-    {project: 'ЗИЛАРТ', house: 'МАРК (дом 33)', steps: [5], label: 'Агентская скидка'},  // ЗИЛАРТ МАРК (дом 33): −5% от цены сайта
-    {project: 'ВЕЙВ', steps: [5], label: 'Агентская скидка'},   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
-    {project: 'Обручева 30', steps: [5], label: 'Агентская скидка'}   // ЖК Обручева 30, все корпуса: −5% от цены сайта
+    {project: 'ЗИЛАРТ', house: 'МАРК (дом 33)', steps: [5]},  // ЗИЛАРТ МАРК (дом 33): −5% от цены сайта
+    {project: 'ВЕЙВ', steps: [5]},   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
+    {project: 'Обручева 30', steps: [5]}   // ЖК Обручева 30, все корпуса: −5% от цены сайта
   ],
   // Рассрочка без удорожания от итоговой цены со скидкой: first% сейчас, остаток одним платежом через months месяцев
   installments: [
@@ -386,7 +392,7 @@ const due = f => f.dk && f.dk < NOWQ ? 'Дом сдан' : f.d;
 function applyDiscounts(f, pname) {
   const rule = CONFIG.discounts.find(r => (!r.house || f.h.toUpperCase().includes(r.house.toUpperCase())) && (!r.project || r.project === pname));
   f.steps = []; let x = f.pr;
-  if (rule) for (const pct of rule.steps) { const next = Math.round(x * (1 - pct / 100)); f.steps.push({pct, from: x, cut: x - next, to: next, label: rule.label}); x = next; }
+  if (rule) for (const pct of rule.steps) { const next = Math.round(x * (1 - pct / 100)); f.steps.push({pct, from: x, cut: x - next, to: next, label: CONFIG.discountName}); x = next; }
   f.fp = x;
 }
 const ruleFor = (list, f) => list.find(r => (!r.house || f.h.toUpperCase().includes(r.house.toUpperCase())) && (!r.project || r.project === PRJ[f.p]?.name));
@@ -667,7 +673,7 @@ function filtersHtml(p, F) {
   const decs = [...new Set(p.flats.map(f => f.dec).filter(Boolean))];
   return `
   <div class="frow" id="frooms">${roomsHtml(p, F)}</div>
-  <div class="frow"><span class="flab">Параметры</span>
+  <div class="frow"><span class="flab">Параметры</span><div class="fparams">
     ${p.multi && p.prjs.length > 1 ? `<select class="fin" data-f="jk"><option value="">Все ЖК</option>${p.prjs.map(x => `<option value="${x.id}" ${F.jk === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
     ${p.houses.length > 1 ? `<select class="fin" data-f="house"><option value="">Все корпуса</option>${p.houses.map(h => `<option ${F.house === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>` : ''}
     <input class="fin" data-f="pmax" type="number" min="0" step="0.5" placeholder="Цена до, млн" value="${esc(F.pmax)}">
@@ -676,7 +682,7 @@ function filtersHtml(p, F) {
     ${decs.length > 1 ? `<select class="fin" data-f="dec"><option value="">Любая отделка</option>${decs.map(d => `<option ${F.dec === d ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select>` : ''}
     ${p.nbk && p.n ? `<button class="fb ${F.nobk ? 'on' : ''}" data-toggle="nobk">Без брони</button>` : ''}
     <button class="fb" data-reset>Сбросить</button>
-  </div>`;
+  </div></div>`;
 }
 
 function flatList(p, F) {
@@ -692,7 +698,7 @@ function fcard(f, multi) {
   const st = recent.get(f.id);
   const b = f.bk ? '<span class="badge bk">Бронь</span>' : st === 'back' ? '<span class="badge new">Снова в продаже</span>' : st === 'new' ? '<span class="badge new">Новая</span>' : '';
   return `<a class="fc ${f.bk ? 'isbk' : ''} ${st === 'bk' || st === 'back' ? 'flash' : ''}" href="#kv-${f.id}" data-id="${f.id}">
-    <div class="tags">${b}${f.steps.length && !f.bk ? `<span class="dbadge"><span class="dl">${esc(f.steps.length > 1 ? 'Скидка' : (f.steps[0].label || 'Скидка'))} </span><b>${discLabel(f)}</b></span>` : ''}</div>
+    <div class="tags">${b}${f.steps.length && !f.bk ? `<span class="dbadge">${esc(CONFIG.discountName)} <b>${discLabel(f)}</b></span>` : ''}</div>
     <div class="plan">${f.img ? `<img src="${esc(f.img)}" alt="Планировка" loading="lazy" onload="natural(this)">` : '<span class="fine">нет планировки</span>'}</div>
     ${multi ? `<div class="jk">${esc(PRJ[f.p]?.name || '')}</div>` : ''}<div class="t">${rooms(f)}, ${area(f.a)}</div>
     <div class="m">${esc(f.h)}${f.s ? ', секц. ' + esc(f.s) : ''} · этаж ${f.fl}${f.ff ? ' из ' + f.ff : ''}</div>
@@ -719,7 +725,7 @@ function flatModal(f) {
     <div class="fm-plan">
       <div class="fm-top">
         <span class="pill">${rooms(f)}</span><span class="pill soft">${esc(f.h.replace(/^ЗИЛАРТ\s+/i, ''))} · этаж ${f.fl}</span>
-        ${f.steps.length && !f.bk ? `<span class="fm-promo"><small>${f.steps.some(s => s.label) ? esc(f.steps[0].label.toLowerCase()) : 'доп. скидки'}</small>${discLabel(f).replace(' и −', ' и −')}</span>` : ''}
+        ${f.steps.length && !f.bk ? `<span class="fm-promo"><small>${esc(CONFIG.discountName.toLowerCase())}</small>${discLabel(f).replace(' и −', ' и −')}</span>` : ''}
         ${f.bk ? '<span class="fm-promo bk"><small>статус</small>Бронь</span>' : ''}
       </div>
       ${views.length > 1 ? `<div class="fm-views">${views.map(([k, l, u], i) => `<button class="${i ? '' : 'on'}" data-view="${esc(u)}">${l}</button>`).join('')}</div>` : ''}
@@ -743,11 +749,11 @@ function flatModal(f) {
         ${CONFIG.bookingFee ? `<div class="pline book"><span>Стоимость брони${CONFIG.bookingDays ? ' · срок ' + CONFIG.bookingDays + ' дней' : ''}</span><b>${fmt(CONFIG.bookingFee)}</b></div>` : ''}
         ${hasBase ? `<div class="pline"><span>Базовая цена сайта</span><b><s>${fmt(f.mp)}</s></b></div>` : ''}
         <div class="pline"><span>Цена на сайте${hasBase ? ' (спецпредложение)' : ''}</span><b>${fmt(f.pr)}</b></div>
-        ${f.steps.map((s, i) => `<div class="pline disc"><span>${s.label ? `${esc(s.label)} ${s.pct}%` : i ? `Ещё скидка ${s.pct}% от этой суммы` : `Доп. скидка застройщика ${s.pct}%`}</span><b>−${fmt(s.cut)}</b></div>` +
+        ${f.steps.map((s, i) => `<div class="pline disc"><span>${esc(CONFIG.discountName)} ${s.pct}%</span><b>−${fmt(s.cut)}</b></div>` +
           (i < f.steps.length - 1 ? `<div class="pline"><span>Цена после скидки ${s.pct}%</span><b>${fmt(s.to)}</b></div>` : '')).join('')}
       </div>
       <div class="fm-total num">
-        <small>${f.steps.length ? 'Итоговая цена со скидкой' : 'Цена квартиры'}</small>
+        <small>${f.steps.length ? 'Итоговая цена ' + esc(CONFIG.discountWith) : 'Цена квартиры'}</small>
         <div class="m2"><b>${fmt(f.fp)}</b><em>${fmt(f.fp / f.a)} за м²</em></div>
         ${hasBase && f.mp > f.fp ? `<span>выгода ${fmt(f.mp - f.fp)} (−${Math.round((1 - f.fp / f.mp) * 100)}%) от базовой цены</span>` : ''}
       </div>

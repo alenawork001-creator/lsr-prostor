@@ -127,7 +127,7 @@ async function makePdf(f) {
   text(c, `${rooms(f)}, ${area(f.a)}`, M, 128, {size: 26, weight: 900});
   let bx = W - M;
   if (f.bk) { font(c, 11, 900); const w = c.measureText('БРОНЬ').width + 20; rr(c, bx - w, 108, w, 24, 12, SH.red); text(c, 'БРОНЬ', bx - w / 2, 124, {size: 11, weight: 900, color: SH.white, align: 'center'}); }
-  else if (f.steps.length) { const s = (f.steps.length > 1 ? 'Скидка ' : (f.steps[0].label || 'Скидка') + ' ') + discLabel(f); font(c, 11, 900); const w = c.measureText(s).width + 22; rr(c, bx - w, 108, w, 24, 12, SH.accentSoft); text(c, s, bx - w / 2, 124, {size: 11, weight: 900, color: SH.accentInk, align: 'center'}); }
+  else if (f.steps.length) { const s = CONFIG.discountName + ' ' + discLabel(f); font(c, 11, 900); const w = c.measureText(s).width + 22; rr(c, bx - w, 108, w, 24, 12, SH.accentSoft); text(c, s, bx - w / 2, 124, {size: 11, weight: 900, color: SH.accentInk, align: 'center'}); }
 
   // планировка + характеристики
   const top = 146, ph = 330, pw = 330;
@@ -157,7 +157,7 @@ async function makePdf(f) {
   if (hasBase) lines.push(['Базовая цена сайта', fmt(f.mp), 'strike']);
   lines.push([`Цена на сайте${hasBase ? ' (спецпредложение)' : ''}`, fmt(f.pr)]);
   f.steps.forEach((s, i) => {
-    lines.push([s.label ? `${s.label} ${s.pct}%` : i ? `Ещё скидка ${s.pct}%` : `Доп. скидка застройщика ${s.pct}%`, '−' + fmt(s.cut), 'disc']);
+    lines.push([`${CONFIG.discountName} ${s.pct}%`, '−' + fmt(s.cut), 'disc']);
   });
   const lw = 300;
   lines.forEach(([k, v, kind], i) => {
@@ -169,7 +169,7 @@ async function makePdf(f) {
   // итог
   const tx = M + lw + 16, tw = W - M - tx, th = Math.max(86, lines.length * 19 + 8);
   rr(c, tx, y - 16, tw, th, 16, SH.blue);
-  text(c, f.steps.length ? 'Итоговая цена со скидкой' : 'Цена квартиры', tx + 16, y + 4, {size: 10, color: '#d6e8fa'});
+  text(c, f.steps.length ? 'Итоговая цена ' + CONFIG.discountWith : 'Цена квартиры', tx + 16, y + 4, {size: 10, color: '#d6e8fa'});
   text(c, fmt(f.fp), tx + 16, y + 34, {size: 24, weight: 900, color: SH.white, max: tw - 32});
   text(c, fmt(f.fp / f.a) + ' за м²', tx + 16, y + 52, {size: 10, color: '#d6e8fa'});
   if (hasBase && f.mp > f.fp) text(c, `выгода ${fmt(f.mp - f.fp)} (−${Math.round((1 - f.fp / f.mp) * 100)}%)`, tx + 16, y + 67, {size: 10, weight: 700, color: SH.white, max: tw - 32});
@@ -238,7 +238,7 @@ const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c8
 // главное преимущество — заголовок над планировкой
 function storyHeadline(f, p) {
   if (f.dk && f.dk < NOWQ) return 'КВАРТИРА В ГОТОВОМ ДОМЕ!';
-  if (f.steps.length) return `СКИДКА ${discLabel(f).replace(' и ', ' + ')} В ЖК ${p.name.toUpperCase()}!`;
+  if (f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f).replace(' и ', ' + ')}!`;
   return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
 // второе преимущество — персиковая плашка под ценой
@@ -336,7 +336,7 @@ async function makeStory(f) {
     y += 128;
   }
   shadowCard(c, bx, y, bw, 230, 40, ST.peach);
-  text(c, f.steps.length ? 'Стоимость с НАШЕЙ СКИДКОЙ' : old ? 'Цена по спецпредложению' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
+  text(c, f.steps.length ? 'Стоимость ' + CONFIG.discountWith.toUpperCase() : old ? 'Цена по спецпредложению' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
   y += 230 + 34;
 
