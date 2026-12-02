@@ -126,6 +126,7 @@ a.tile:hover{filter:brightness(.97)}
 .flab{font-size:13px;color:var(--muted);min-width:70px}
 .fb{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 13px;font-size:14px;font-weight:700}
 .fb.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.fb.zero:not(.on){opacity:.4;cursor:default}.fb.zero.on{background:var(--muted);border-color:var(--muted)}
 .fb i{font-style:normal;font-weight:400;opacity:.7;margin-left:4px;font-size:12px}
 .fin{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 10px;font-size:14px;width:110px}
 select.fin{width:auto;max-width:100%}
@@ -554,23 +555,32 @@ function viewProject(pid) {
   <p class="foot">Данные — из партнёрского фида ЛСР, последнее изменение ${hhmm(DATA.updated)}. Перед бронью сверяйте наличие и цену у застройщика.</p>`;
 }
 
+// все фильтры, кроме комнат: по ним считаются цифры на кнопках комнат
+const matchExRooms = (f, F) => (!F.house || f.h === F.house) && (!F.jk || f.p === F.jk) &&
+  (!F.pmax || f.fp <= F.pmax * 1e6) && (!F.amin || f.a >= +F.amin) && (!F.amax || f.a <= +F.amax) &&
+  (!F.dec || f.dec === F.dec) && (!F.nobk || !f.bk);
 function applyFilters(p, F) {
-  let L = p.flats.filter(f =>
-    (!F.rooms.size || F.rooms.has(roomKey(f))) && (!F.house || f.h === F.house) && (!F.jk || f.p === F.jk) &&
-    (!F.pmax || f.fp <= F.pmax * 1e6) && (!F.amin || f.a >= +F.amin) && (!F.amax || f.a <= +F.amax) &&
-    (!F.dec || f.dec === F.dec) && (!F.nobk || !f.bk));
+  let L = p.flats.filter(f => (!F.rooms.size || F.rooms.has(roomKey(f))) && matchExRooms(f, F));
   const S = {pr: (a, b) => a.fp - b.fp, prd: (a, b) => b.fp - a.fp, m2: (a, b) => a.fp / a.a - b.fp / b.a, a: (a, b) => a.a - b.a, fl: (a, b) => b.fl - a.fl, d: (a, b) => a.dk - b.dk || a.fp - b.fp,
              new: (a, b) => (b.since || '').localeCompare(a.since || ''), bk: (a, b) => (b.bk || '').localeCompare(a.bk || '')};
   L.sort((a, b) => (!!a.bk - !!b.bk) || S[F.sort](a, b));
   return L;
 }
 
+function roomsHtml(p, F) {
+  // цифра на кнопке = сколько квартир покажет список при выборе этой кнопки (с учётом корпуса, цены, площади, отделки, «Без брони»)
+  const base = p.flats.filter(f => matchExRooms(f, F));
+  return `<span class="flab">Комнаты</span>` + ROOMS.map(([k, l]) => {
+    const n = base.filter(f => roomKey(f) === k).length, on = F.rooms.has(k);
+    const any = p.flats.some(f => roomKey(f) === k);
+    return any ? `<button class="fb ${on ? 'on' : ''} ${n ? '' : 'zero'}" data-room="${k}" ${n || on ? '' : 'disabled'}>${l}<i>${n}</i></button>` : '';
+  }).join('');
+}
+
 function filtersHtml(p, F) {
-  const sale = p.flats.filter(f => !f.bk);
-  const base = sale.length ? sale : p.flats;       // в подборке «Бронь» считаем по броням
   const decs = [...new Set(p.flats.map(f => f.dec).filter(Boolean))];
   return `
-  <div class="frow"><span class="flab">Комнаты</span>${ROOMS.map(([k, l]) => { const n = base.filter(f => roomKey(f) === k).length; return n ? `<button class="fb ${F.rooms.has(k) ? 'on' : ''}" data-room="${k}">${l}<i>${n}</i></button>` : ''; }).join('')}</div>
+  <div class="frow" id="frooms">${roomsHtml(p, F)}</div>
   <div class="frow"><span class="flab">Параметры</span>
     ${p.multi && p.prjs.length > 1 ? `<select class="fin" data-f="jk"><option value="">Все ЖК</option>${p.prjs.map(x => `<option value="${x.id}" ${F.jk === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : ''}
     ${p.houses.length > 1 ? `<select class="fin" data-f="house"><option value="">Все корпуса</option>${p.houses.map(h => `<option ${F.house === h ? 'selected' : ''}>${esc(h)}</option>`).join('')}</select>` : ''}
@@ -752,6 +762,7 @@ document.addEventListener('input', e => {
   const p = getP(route()); if (!p) return;
   const F = filt(p.id);
   F[el.dataset.f] = el.value; F.lim = 48;
+  $('#frooms').innerHTML = roomsHtml(p, F);
   $('#flist').innerHTML = flatList(p, F);
 });
 $('#search').addEventListener('submit', e => {
