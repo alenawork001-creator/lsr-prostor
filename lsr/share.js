@@ -330,8 +330,7 @@ function storyPerk(f, v) {
   if (v?.rooms) {                                     // Парксайд: главное УТП — лес; не повторяем то, что уже в заголовке
     if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
     if (!/лес/i.test(v.title)) return 'РЯДОМ ЛЕС';
-    if (v.title === 'Рядом лес') return f.r >= 2 ? 'БОЛЬШАЯ ПЛАНИРОВКА' : 'УЮТНАЯ ПЛАНИРОВКА';
-    return f.r === 0 ? 'ФУНКЦИОНАЛЬНАЯ ПЛАНИРОВКА' : f.r === 1 ? 'УДОБНАЯ ПЛАНИРОВКА' : 'БОЛЬШАЯ ПЛАНИРОВКА';
+    return f.r === 0 ? 'ФУНКЦИОНАЛЬНАЯ ПЛАНИРОВКА' : f.r === 1 ? 'УДОБНАЯ ПЛАНИРОВКА' : '';
   }
   if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
@@ -503,12 +502,13 @@ async function makeStory(f, vi = 0) {
 
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perk = fitLines(c, storyPerk(f, variant), 760, 84, 900);
-  const perkH = perk.lines.length > 1 ? 190 : 132;
+  const perkText = storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
+  const perk = fitLines(c, perkText, 760, 84, 900);
+  const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
   const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
   const priceH = cond ? 272 : 230;
-  const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
-  const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
+  const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
+  const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
   softCard(c, cx - pw / 2, y, pw, ph, 48);
   // плашка над планировкой: «Видовая квартира» (высокий этаж); в семейном варианте это уже сказано в заголовке
   const badges = [];
@@ -550,10 +550,10 @@ async function makeStory(f, vi = 0) {
   y += priceH + 34;
 
   // второе преимущество
-  rr(c, cx - 400, y, 800, perkH, 50, ST.peach);
+  if (perkText) rr(c, cx - 400, y, 800, perkH, 50, ST.peach);
   const pls = perk.lines.length, plh = perk.size * 1.1;
-  perk.lines.forEach((l, i) => text(c, l, cx, y + perkH / 2 + perk.size * 0.36 + (i - (pls - 1) / 2) * plh, {size: perk.size, weight: 900, color: ST.blue, align: 'center', max: 780}));
-  y += perkH + 52;
+  if (perkText) perk.lines.forEach((l, i) => text(c, l, cx, y + perkH / 2 + perk.size * 0.36 + (i - (pls - 1) / 2) * plh, {size: perk.size, weight: 900, color: ST.blue, align: 'center', max: 780}));
+  y += perkH + perkGap;
 
   // две карточки
   const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
