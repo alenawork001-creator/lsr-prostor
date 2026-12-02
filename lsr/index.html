@@ -388,7 +388,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=27" defer></script>
+<script src="share.js?v=28" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -838,7 +838,7 @@ function flatModal(f) {
   const hasBase = f.mp && f.mp > f.pr;
   const tile = (k, v) => v == null || v === '' || v === '—' ? '' : `<div><small>${k}</small><b>${esc(v)}</b></div>`;
   const views = [['img', 'Планировка', f.img], ['flp', 'Поэтажный план', f.flp], ['sch', 'Расположение в доме', f.sch]].filter(v => v[2]);
-  const tags = [f.dec, f.eu ? 'Европланировка' : '', f.ap ? 'Апартаменты' : '', f.ph ? 'Пентхаус' : '', f.dk && f.dk < NOWQ ? 'Дом сдан' : ''].filter(Boolean);
+  const tags = [f.view ? `Вид ${f.view}` : '', f.dec, f.eu ? 'Европланировка' : '', f.ap ? 'Апартаменты' : '', f.ph ? 'Пентхаус' : '', f.dk && f.dk < NOWQ ? 'Дом сдан' : ''].filter(Boolean);
   return `
   <div class="fm-box" role="dialog" aria-modal="true" aria-label="${esc(rooms(f))}, ${esc(area(f.a))}">
     <button class="fm-x" data-close aria-label="Закрыть">×</button>

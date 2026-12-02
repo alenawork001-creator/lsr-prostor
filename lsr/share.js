@@ -190,7 +190,7 @@ async function makePdf(f) {
   const facts = [
     ['Общая площадь', area(f.a)], ['Жилая', f.la ? area(f.la) : ''], ['Кухня', f.ka ? area(f.ka) : ''],
     ['Этаж', `${f.fl}${f.ff ? ' из ' + f.ff : ''}`], ['Срок сдачи', due(f)], ['Отделка', f.dec],
-    ['Потолки', f.ch ? f.ch.toLocaleString('ru-RU') + ' м' : ''], ['№ квартиры', f.no], ['Метро', p.metro],
+    ['Потолки', f.ch ? f.ch.toLocaleString('ru-RU') + ' м' : ''], ['Вид из окон', f.view || ''], ['№ квартиры', f.no], ['Метро', p.metro],
   ].filter(x => x[1]);
   const rowH = Math.min(36, (ph - 8) / facts.length);
   facts.forEach(([k, v], i) => {
@@ -284,7 +284,7 @@ async function makePdf(f) {
     extra.forEach(([im, t], i) => {
       const yy = 92 + i * (bh + 18);
       text(c2, t, M, yy + 8, {size: 15, weight: 900});
-      if (t === 'Поэтажный план') text(c2, 'квартира выделена цветом', W - M, yy + 8, {size: 10, color: SH.muted, align: 'right'});
+      if (t === 'Поэтажный план' && !(f.flp || '').startsWith('parkside2/')) text(c2, 'квартира выделена цветом', W - M, yy + 8, {size: 10, color: SH.muted, align: 'right'});
       rr(c2, M, yy + 18, W - 2 * M, bh - 30, 16, SH.surface);
       c2.save(); c2.globalCompositeOperation = 'multiply'; contain(c2, im, M + 16, yy + 34, W - 2 * M - 32, bh - 62); c2.restore();
     });

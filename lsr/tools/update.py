@@ -134,6 +134,33 @@ def fix_type(f):
 EXTRA_PHOTOS = {'Парксайд': ['photos-extra/parkside-1.jpg', 'photos-extra/parkside-2.jpg']}
 
 
+# Планировки, поэтажные планы и вид из окон Парксайда, очередь 2 (в фиде их нет). Взяты из каталога агентства
+# «Простор» (материалы застройщика, июль 2026): lsr/parkside2/. Ключ таблицы — «корпус:номер квартиры».
+PARKSIDE2 = os.path.join(HERE, '..', 'parkside2', 'plans.json')
+_p2 = None
+
+
+def add_parkside2(f):
+    global _p2
+    if not f['h'].startswith('Парксайд, очередь 2'):
+        return
+    if _p2 is None:
+        try:
+            with open(PARKSIDE2, encoding='utf-8') as fh:
+                _p2 = json.load(fh)
+        except (OSError, ValueError):
+            _p2 = {}
+    x = _p2.get(f"{f['h'].rsplit('к.', 1)[-1].strip()}:{f['no']}")
+    # подставляем, только если совпали этаж и площадь — чтобы не показать чужую квартиру
+    if not x or x['fl'] != f['fl'] or abs(x['a'] - (f['a'] or 0)) > 1:
+        return
+    if not f.get('img') or f['img'].startswith('parkside2/'):
+        f['img'] = x['img']
+    if x.get('flp') and (not f.get('flp') or f['flp'].startswith('parkside2/')):
+        f['flp'] = x['flp']
+    f['view'] = {'лес': 'на лес', 'улица': 'на улицу'}.get(x['view'], 'на ' + x['view'])
+
+
 def extra_images(o, layout_url):
     """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
     Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
@@ -307,6 +334,7 @@ def main():
     for f in out:                    # и свежие квартиры, и брони
         fix_deadline(f)
         fix_type(f)
+        add_parkside2(f)
     for p in projects:
         own = EXTRA_PHOTOS.get(p['name'], [])
         p['photos'] = [u for u in p['photos'] if u not in own] + own
