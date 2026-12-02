@@ -14,6 +14,8 @@ flats.json не меняется.
 """
 import collections
 import datetime as dt
+import hashlib
+import io
 import json
 import os
 import re
@@ -25,6 +27,8 @@ import xml.etree.ElementTree as ET
 FEED = 'https://xml.jcat.ru/f/cian/cbf6e284/6a54c6ece4761/'
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'flats.json')
+PHOTOS = os.path.join(HERE, '..', 'photos')   # облегчённые копии фото ЖК (оригиналы в фиде весят до 20 МБ)
+PHOTO_MAX = 2000                               # px по длинной стороне
 HOLD_DAYS = 10          # сколько дней держать пропавшую квартиру как «Бронь»
 MIN_SHARE = 0.5         # если в фиде меньше половины прежних квартир — считаем фид сломанным
 MSK = dt.timezone(dt.timedelta(hours=3))
@@ -72,6 +76,29 @@ def extra_images(o, layout_url):
         elif folder and u.rsplit('/', 1)[0] == folder and u.lower().endswith('.png'):
             sch = sch or https(u)
     return flp, sch
+
+
+def light_photo(url):
+    """Возвращает путь к облегчённой копии фото (photos/<hash>.jpg), создаёт её при первом обращении.
+    Если Pillow не установлен или фото не скачалось — оставляет исходную ссылку."""
+    name = hashlib.md5(url.encode()).hexdigest()[:16] + '.jpg'
+    path = os.path.join(PHOTOS, name)
+    if os.path.exists(path):
+        return 'photos/' + name
+    try:
+        from PIL import Image
+        req = urllib.request.Request(url, headers={'User-Agent': 'prostor-catalog/1.0'})
+        with urllib.request.urlopen(req, timeout=120) as r:
+            im = Image.open(io.BytesIO(r.read()))
+        im = im.convert('RGB')
+        im.thumbnail((PHOTO_MAX, PHOTO_MAX), Image.LANCZOS)
+        os.makedirs(PHOTOS, exist_ok=True)
+        im.save(path + '.tmp', 'JPEG', quality=82, optimize=True, progressive=True)
+        os.replace(path + '.tmp', path)
+        return 'photos/' + name
+    except Exception as e:  # noqa: BLE001
+        print(f'Фото не облегчено ({e}): {url}')
+        return url
 
 
 def parse(raw):
@@ -143,7 +170,7 @@ def parse(raw):
             'addr': P['addr'].most_common(1)[0][0],
             'lat': lat[len(lat) // 2] if lat else None, 'lng': lng[len(lng) // 2] if lng else None,
             'metro': P['metro'].most_common(1)[0][0] if P['metro'] else '',
-            'photos': [u for u, c in P['photos'].most_common(8) if c >= P['n'] * 0.3],
+            'photos': [light_photo(u) for u, c in P['photos'].most_common(8) if c >= P['n'] * 0.3],
         })
     return flats, projects
 

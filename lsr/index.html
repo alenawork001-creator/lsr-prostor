@@ -120,7 +120,10 @@ a.tile:hover{filter:brightness(.97)}
 .gal .gfull{top:auto;bottom:12px;right:12px;transform:none;width:auto;height:auto;border-radius:12px;padding:7px 12px;font-size:13px;display:flex;align-items:center;gap:6px}
 .gal .gcnt{position:absolute;left:12px;bottom:12px;background:rgba(1,46,69,.6);color:#fff;border-radius:10px;padding:4px 10px;font-size:13px;font-weight:700}
 .pv{position:fixed;inset:0;z-index:70;background:rgba(1,20,32,.94);display:flex;align-items:center;justify-content:center;touch-action:pan-y}
-.pv img{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:12px;user-select:none}
+.pv img{max-width:calc(100vw - 32px);max-height:calc(100vh - 96px);object-fit:contain;border-radius:12px;user-select:none;transition:opacity .25s}
+.pv.loading::after,.gal.loading::after{content:'';position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;border:4px solid rgba(255,255,255,.3);border-top-color:#fff;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.gal img{transition:opacity .25s}
 .pv button{position:absolute;border:0;background:rgba(255,255,255,.92);color:var(--ink);border-radius:50%;width:48px;height:48px;font-size:26px;font-weight:700;line-height:1}
 .pv .pp{left:16px;top:50%;transform:translateY(-50%)}.pv .pn{right:16px;top:50%;transform:translateY(-50%)}
 .pv .px{right:16px;top:16px;font-size:30px}
@@ -340,7 +343,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=5" defer></script>
+<script src="share.js?v=6" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -413,7 +416,17 @@ function photoViewer(photos, start) {
   const d = document.createElement('div'); d.className = 'pv';
   d.innerHTML = `<img alt="Фото ЖК"><button class="px" aria-label="Закрыть">×</button>${photos.length > 1 ? '<button class="pp" aria-label="Предыдущее">‹</button><button class="pn" aria-label="Следующее">›</button>' : ''}<div class="pc"></div>`;
   const im = d.querySelector('img');
-  const show = k => { i = (k + photos.length) % photos.length; im.src = photos[i]; d.querySelector('.pc').textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : ''; };
+  const cache = {};
+  const pre = k => { const u = photos[(k + photos.length) % photos.length]; if (!cache[u]) { cache[u] = new Image(); cache[u].src = u; } };
+  const show = k => {
+    i = (k + photos.length) % photos.length;
+    const u = photos[i];
+    d.classList.add('loading'); im.style.opacity = 0;          // старое фото не показываем, пока грузится новое
+    im.onload = () => { if (im.src === u) { d.classList.remove('loading'); im.style.opacity = 1; } };
+    im.src = u;
+    d.querySelector('.pc').textContent = photos.length > 1 ? `${i + 1} / ${photos.length}` : '';
+    pre(i + 1); pre(i - 1);
+  };
   const close = () => { d.remove(); document.removeEventListener('keydown', key, true); };
   const key = e => {
     if (e.key === 'Escape') { e.stopPropagation(); close(); }
@@ -724,7 +737,7 @@ function flatModal(f) {
       ${tags.length ? `<div class="chips">${tags.map(t => `<span class="chip">${esc(t)}</span>`).join('')}</div>` : ''}
       <details class="fm-more"><summary>Все характеристики</summary>
         <div class="fm-facts num">${tile('Жилая', f.la ? area(f.la) : '')}${tile('Кухня', f.ka ? area(f.ka) : '')}${tile('Потолки', f.ch ? f.ch.toLocaleString('ru-RU') + ' м' : '')}
-        ${tile('Метро', p.metro)}${tile('Адрес', p.addr.replace(/^Москва,\s*/, ''))}${tile('ID в фиде', f.id)}</div>
+        ${tile('Метро', p.metro)}</div>
       </details>
       <div class="fm-price num">
         ${CONFIG.bookingFee ? `<div class="pline book"><span>Стоимость брони${CONFIG.bookingDays ? ' · срок ' + CONFIG.bookingDays + ' дней' : ''}</span><b>${fmt(CONFIG.bookingFee)}</b></div>` : ''}
@@ -841,7 +854,7 @@ document.addEventListener('click', e => {
   const F = filt(p.id);
   const g = t.closest('.gal');
   if (g && t.hasAttribute('data-photos')) return photoViewer(p.photos, +g.dataset.i);
-  if (g) { let i = +g.dataset.i + (t.classList.contains('gn') ? 1 : -1); i = (i + p.photos.length) % p.photos.length; g.dataset.i = i; g.querySelector('img').src = p.photos[i]; const c = g.querySelector('.gcnt'); if (c) c.textContent = `${i + 1} / ${p.photos.length}`; return; }
+  if (g) { let i = +g.dataset.i + (t.classList.contains('gn') ? 1 : -1); i = (i + p.photos.length) % p.photos.length; g.dataset.i = i; const gim = g.querySelector('img'); g.classList.add('loading'); gim.style.opacity = .35; gim.onload = () => { g.classList.remove('loading'); gim.style.opacity = 1; }; gim.src = p.photos[i]; new Image().src = p.photos[(i + 1) % p.photos.length]; const c = g.querySelector('.gcnt'); if (c) c.textContent = `${i + 1} / ${p.photos.length}`; return; }
   if (t.dataset.room) { F.rooms.has(t.dataset.room) ? F.rooms.delete(t.dataset.room) : F.rooms.add(t.dataset.room); F.lim = 48; }
   else if (t.dataset.toggle) F[t.dataset.toggle] = !F[t.dataset.toggle];
   else if (t.hasAttribute('data-reset')) delete UI[p.id];
