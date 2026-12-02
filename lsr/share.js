@@ -291,13 +291,13 @@ function storyHeadline(f, p) {
   if (f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f).replace(' и ', ' + ')}!`;
   return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
-// второе преимущество — персиковая плашка под ценой
+// второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
 function storyPerk(f) {
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   const ip = installmentPlan(f); if (ip) return `РАССРОЧКА ${ip.first}/${100 - ip.first}`;
-  const base = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : f.fp);   // та же цена, что зачёркнута выше
-  if (base > f.fp) return `ВЫГОДА ${(Math.floor((base - f.fp) / 1e4) / 100).toLocaleString('ru-RU')} МЛН ₽`;
-  return `${rooms(f).toUpperCase()} · ${area(f.a).toUpperCase()}`;
+  if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
+  if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
+  return 'КЛАССНАЯ СЕМЕЙНАЯ КВАРТИРА';
 }
 // подбираем размер шрифта, чтобы строки влезли по ширине; не больше 2 строк
 function fitLines(c, s, maxW, maxSize, weight) {
@@ -364,7 +364,9 @@ async function makeStory(f) {
 
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const below = 36 + (old ? 128 : 0) + 264 + 132 + 64 + 140 + 40;     // всё, что ниже планировки
+  const perk = fitLines(c, storyPerk(f), 760, 84, 900);
+  const perkH = perk.lines.length > 1 ? 190 : 132;
+  const below = 36 + (old ? 128 : 0) + 264 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 900, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
   if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24, pw - 48, ph - 48);
@@ -391,10 +393,10 @@ async function makeStory(f) {
   y += 230 + 34;
 
   // второе преимущество
-  const perk = storyPerk(f);
-  rr(c, cx - 420, y, 840, 132, 50, ST.peach);
-  text(c, perk, cx, y + 96, {size: 86, weight: 900, color: ST.blue, align: 'center', max: 780});
-  y += 132 + 64;
+  rr(c, cx - 420, y, 840, perkH, 50, ST.peach);
+  const pls = perk.lines.length, plh = perk.size * 1.1;
+  perk.lines.forEach((l, i) => text(c, l, cx, y + perkH / 2 + perk.size * 0.36 + (i - (pls - 1) / 2) * plh, {size: perk.size, weight: 900, color: ST.blue, align: 'center', max: 780}));
+  y += perkH + 52;
 
   // две карточки
   const cw = 460, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
