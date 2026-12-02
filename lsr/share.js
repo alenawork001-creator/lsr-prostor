@@ -503,7 +503,11 @@ async function makeStory(f, vi = 0) {
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
   const perkText = storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
-  const perk = fitLines(c, perkText, 760, 84, 900);
+  let perk = fitLines(c, perkText, 760, 84, 900);
+  if (variant?.rooms?.[1] === 0 && perkText) {          // у студий и нижняя плашка — в одну строку
+    let size = 84; for (; size > 36; size -= 2) { font(c, size, 900); if (c.measureText(perkText).width <= 740) break; }
+    perk = {size, lines: [perkText]};
+  }
   const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
   const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
   const priceH = cond ? 272 : 230;
