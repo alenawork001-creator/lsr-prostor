@@ -114,6 +114,22 @@ def fix_deadline(f):
             f['d'], f['dk'] = d, dk
 
 
+# Типы квартир Парксайда, очередь 2 — как в TrendAgent (в фиде они идут обычными 1-, 2-, 3-комнатными):
+# две студии, остальные 1- и 2-комнатные — евроформат, 3-комнатные от 88 м² — евро-3 (у них «4Е»), меньше — обычные 3-комнатные
+PARKSIDE2_STUDIOS = {'8940014', '8940016'}      # 29,9 и 33,9 м²
+
+
+def fix_type(f):
+    if not f['h'].startswith('Парксайд, очередь 2'):
+        return
+    if f['id'] in PARKSIDE2_STUDIOS:
+        f['r'], f['eu'] = 0, 0
+    elif f['r'] in (1, 2):
+        f['eu'] = 1
+    elif f['r'] == 3:
+        f['eu'] = 1 if (f['a'] or 0) >= 88 else 0
+
+
 def extra_images(o, layout_url):
     """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
     Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
@@ -286,6 +302,7 @@ def main():
 
     for f in out:                    # и свежие квартиры, и брони
         fix_deadline(f)
+        fix_type(f)
     out.sort(key=lambda f: (f['p'], f['pr']))
     data = {
         'updated': now_s,
