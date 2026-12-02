@@ -386,7 +386,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=24" defer></script>
+<script src="share.js?v=25" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -408,9 +408,10 @@ const CONFIG = {
     'Обручева 30': {src: 'photos/fd4291e7c6e29a31.jpg', x: 0.5}
   },
   // квартиры выше этого этажа получают в сторис плашку «Видовая планировка»
-  viewAboveFloor: 15, viewLabel: 'ВИДОВАЯ ПЛАНИРОВКА',
+  viewAboveFloor: 15, viewLabel: 'ВИДОВАЯ КВАРТИРА',
   // квартиры от rooms комнат и от area м² (2-, 3-комнатные и 4+) получают в сторис семейный заголовок
-  family: {rooms: 2, area: 50, tab: 'Семейная', overline: 'СЕМЕЙНАЯ ПЛАНИРОВКА', title: 'Квартира для большой семьи'},
+  family: {rooms: 2, area: 50, tab: 'Семейная', overline: 'СЕМЕЙНАЯ ПЛАНИРОВКА', title: 'Квартира для большой семьи',
+           viewTitle: 'Видовая квартира', viewPerk: 'ДЛЯ БОЛЬШОЙ СЕМЬИ'},     // если большая квартира ещё и видовая
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000

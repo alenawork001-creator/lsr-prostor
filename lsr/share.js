@@ -315,7 +315,7 @@ function storyHeadline(f, p, v) {
 function storyPerk(f, v) {
   if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
-  if (v?.family) return 'ПРОСТОРНАЯ КВАРТИРА';                                                  // без повтора слова «семейная»
+  if (v?.family) return f.fl > CONFIG.viewAboveFloor ? CONFIG.family.viewPerk : 'ПРОСТОРНАЯ КВАРТИРА';   // без повторов с заголовком
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
   if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
@@ -382,7 +382,9 @@ async function makeStory(f, vi = 0) {
 
   // заголовок-преимущество
   const fam = !!variant?.family, hlTop = fam ? 232 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
-  const hl = fitLines(c, fam ? CONFIG.family.title : storyHeadline(f, p, variant), W - (fam ? 200 : 110), fam ? 100 : 128, 900);
+  const isView = f.fl > CONFIG.viewAboveFloor;
+  const famTitle = isView ? CONFIG.family.viewTitle : CONFIG.family.title;
+  const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam ? 200 : 110), fam ? 100 : 128, 900);
   const lh = hl.size * 1.02;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
   if (fam) text(c, CONFIG.family.overline, cx, 206, {size: 40, weight: 900, color: '#d9731a', align: 'center'});
@@ -399,9 +401,9 @@ async function makeStory(f, vi = 0) {
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
-  // плашка над планировкой: «Видовая» (высокий этаж)
+  // плашка над планировкой: «Видовая квартира» (высокий этаж); в семейном варианте это уже сказано в заголовке
   const badges = [];
-  if (f.fl > CONFIG.viewAboveFloor) badges.push(CONFIG.viewLabel);
+  if (isView && !fam) badges.push(CONFIG.viewLabel);
   const stack = badges.length > 1 && !!f.bk;                      // при брони справа плашка «Бронь» — ставим друг под другом
   const bs = badges.length > 1 && !stack ? 28 : 36;
   const top2 = !badges.length ? 0 : stack ? 160 : 84;             // место под плашки сверху
