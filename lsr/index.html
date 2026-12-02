@@ -128,7 +128,9 @@ a.tile:hover{filter:brightness(.97)}
 .fb.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .fb.zero:not(.on){opacity:.4;cursor:default}.fb.zero.on{background:var(--muted);border-color:var(--muted)}
 .fb i{font-style:normal;font-weight:400;opacity:.7;margin-left:4px;font-size:12px}
-.fin{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 10px;font-size:14px;width:110px}
+.fin{border:1px solid var(--line);background:#fff;border-radius:14px;padding:7px 12px;font-size:14px;width:110px;min-width:0}
+input.fin[data-f=pmax]{width:140px}input.fin[data-f=amin]{width:128px}input.fin[data-f=amax]{width:100px}
+.fb,.btn,.badge,.dbadge,.chip,.metro,.fin,.flab{white-space:nowrap}
 select.fin{width:auto;max-width:100%}
 .fres{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .fres b{font-size:18px}
@@ -143,10 +145,18 @@ select.fin{width:auto;max-width:100%}
 .fc .m{font-size:13px;color:var(--muted)}
 .fc .pr{font-weight:900;font-size:20px}
 .fc .pm{font-size:13px;color:var(--muted)}
-.badge{position:absolute;left:22px;top:22px;border-radius:10px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--blue);color:#fff}
+.fc .tags{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;align-items:center}
+.badge{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;line-height:18px}
 .badge.bk{background:var(--red)}
 .badge.new{background:var(--green)}
-.dbadge{position:absolute;right:22px;top:22px;border-radius:10px;padding:3px 10px;font-size:12px;font-weight:900;background:var(--accent);color:#fff}
+.dbadge{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--accent-soft);color:#c2620a;line-height:18px;white-space:nowrap}
+.dbadge b{font-weight:900}
+.fc{container-type:inline-size}
+@container (max-width:250px){.dbadge .dl{display:none}.fc .old{font-size:12px}}
+.fc .prbox{display:flex;flex-direction:column;gap:2px;margin-top:auto}
+.fc .old{font-size:13px;color:var(--muted);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.fc .old s{text-decoration-color:rgba(0,0,0,.35)}
+.fc .save{color:#c2620a;font-weight:700}
 .dsc{color:#c2620a;font-weight:700}
 /* окно квартиры — стиль «Простор» */
 html.noscroll{overflow:hidden}
@@ -310,7 +320,8 @@ const CONFIG = {
   discounts: [
     {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', steps: [12, 5]},  // ЗИЛАРТ ГРАНД (Дом 18): −12%, затем ещё −5% от получившейся суммы
     {project: 'ЗИЛАРТ', house: 'МАРК (дом 33)', steps: [5], label: 'Агентская скидка'},  // ЗИЛАРТ МАРК (дом 33): −5% от цены сайта
-    {project: 'ВЕЙВ', steps: [5], label: 'Дополнительная скидка'}   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
+    {project: 'ВЕЙВ', steps: [5], label: 'Агентская скидка'},   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
+    {project: 'Обручева 30', steps: [5], label: 'Агентская скидка'}   // ЖК Обручева 30, все корпуса: −5% от цены сайта
   ],
   // Рассрочка без удорожания от итоговой цены со скидкой: first% сейчас, остаток одним платежом через months месяцев
   installments: [
@@ -606,13 +617,16 @@ function fcard(f, multi) {
   const st = recent.get(f.id);
   const b = f.bk ? '<span class="badge bk">Бронь</span>' : st === 'back' ? '<span class="badge new">Снова в продаже</span>' : st === 'new' ? '<span class="badge new">Новая</span>' : '';
   return `<a class="fc ${f.bk ? 'isbk' : ''} ${st === 'bk' || st === 'back' ? 'flash' : ''}" href="#kv-${f.id}" data-id="${f.id}">
-    ${b}${f.steps.length && !f.bk ? `<span class="dbadge">${discLabel(f)}</span>` : ''}<div class="plan">${f.img ? `<img src="${esc(f.img)}" alt="Планировка" loading="lazy" onload="natural(this)">` : '<span class="fine">нет планировки</span>'}</div>
+    <div class="tags">${b}${f.steps.length && !f.bk ? `<span class="dbadge"><span class="dl">${esc(f.steps.length > 1 ? 'Скидка' : (f.steps[0].label || 'Скидка'))} </span><b>${discLabel(f)}</b></span>` : ''}</div>
+    <div class="plan">${f.img ? `<img src="${esc(f.img)}" alt="Планировка" loading="lazy" onload="natural(this)">` : '<span class="fine">нет планировки</span>'}</div>
     ${multi ? `<div class="jk">${esc(PRJ[f.p]?.name || '')}</div>` : ''}<div class="t">${rooms(f)}, ${area(f.a)}</div>
     <div class="m">${esc(f.h)}${f.s ? ', секц. ' + esc(f.s) : ''} · этаж ${f.fl}${f.ff ? ' из ' + f.ff : ''}</div>
     <div class="m">${esc(f.dec)} · ${f.dk && f.dk < NOWQ ? 'дом сдан' : 'сдача ' + esc(f.d)}</div>
-    ${f.steps.length ? `<div class="pm num"><s>${fmt(f.pr)}</s> <span class="dsc">${discLabel(f)}</span></div>` : ''}
+    <div class="prbox">
+    ${f.steps.length ? `<div class="old num"><s>${fmt(f.pr)}</s><span class="save">выгода ${fmt(f.pr - f.fp)}</span></div>` : ''}
     <div class="pr num">${fmt(f.fp)}</div>
     <div class="pm num">${fmt(f.fp / f.a)} за м²${agentPrice(f) ? ` · агент: ${fmt(agentPrice(f))}` : ''}</div>
+    </div>
   </a>`;
 }
 
