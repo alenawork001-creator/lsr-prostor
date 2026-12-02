@@ -57,6 +57,23 @@ def num(x, cast=float):
         return None
 
 
+def extra_images(o, layout_url):
+    """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
+    Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
+    картинка без типа из той же загрузки (той же папки), что и планировка квартиры."""
+    folder = layout_url.rsplit('/', 1)[0] if layout_url else ''
+    flp = sch = None
+    for ph in o.findall('Photos/PhotoSchema'):
+        u = ph.findtext('FullUrl') or ''
+        if '/files/orders/' not in u or u == layout_url:
+            continue
+        if ph.findtext('PhotoType') == 'realtyFloorLayout':
+            flp = flp or https(u)
+        elif folder and u.rsplit('/', 1)[0] == folder and u.lower().endswith('.png'):
+            sch = sch or https(u)
+    return flp, sch
+
+
 def parse(raw):
     root = ET.fromstring(raw)
     flats, proj = {}, collections.defaultdict(lambda: {'n': 0, 'lat': [], 'lng': [], 'metro': collections.Counter(),
@@ -77,6 +94,7 @@ def parse(raw):
         y = o.findtext('Building/Deadline/Year')
         desc = o.findtext('Description') or ''
         lay = o.find('LayoutPhoto/FullUrl')
+        flp, sch = extra_images(o, lay.text if lay is not None else '')
         f = {
             'id': fid,
             'p': pid,
@@ -100,6 +118,10 @@ def parse(raw):
             'ap': 1 if o.findtext('IsApartments') == 'true' else 0,
             'ph': 1 if o.findtext('IsPenthouse') == 'true' else 0,
         }
+        if flp:
+            f['flp'] = flp      # поэтажный план с выделенной квартирой
+        if sch:
+            f['sch'] = sch      # схема: где квартира в доме / секции
         flats[fid] = f
         P = proj[pid]
         P['name'] = (o.findtext('JKSchema/Name') or '').strip()

@@ -143,7 +143,8 @@ select.fin{width:auto;max-width:100%}
 .fc .plan img{max-height:100%;object-fit:contain;mix-blend-mode:multiply}
 .fc .t{font-weight:700;font-size:16px}
 .fc .m{font-size:13px;color:var(--muted)}
-.fc .pr{font-weight:900;font-size:20px}
+.fc .pr{font-weight:900;font-size:20px;display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.fc .pr small{font-size:13px;font-weight:700;color:var(--muted);white-space:nowrap}
 .fc .pm{font-size:13px;color:var(--muted)}
 .fc .tags{display:flex;flex-wrap:wrap;gap:6px;min-height:24px;align-items:center}
 .badge{border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700;background:var(--blue);color:#fff;line-height:18px}
@@ -175,6 +176,9 @@ html.noscroll{overflow:hidden}
 .fm-img{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;background:var(--surface);border-radius:20px;padding:16px}
 .fm-img a{display:flex;align-items:center;justify-content:center;height:100%;max-height:100%;cursor:zoom-in}
 .fm-img img{max-width:100%;max-height:100%;object-fit:contain;display:block;mix-blend-mode:multiply}
+.fm-views{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.fm-views button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;white-space:nowrap}
+.fm-views button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 .fm-full{align-self:center;display:inline-flex;align-items:center;gap:8px;background:var(--blue-soft);color:var(--blue);border-radius:14px;padding:8px 14px;font-weight:700;font-size:14px;text-decoration:none}
 .fm-full:hover{background:var(--blue);color:#fff}
 .fm-info{background:var(--card);border-radius:26px;padding:24px 24px 20px;overflow-y:auto;display:flex;flex-direction:column;gap:14px;min-height:0}
@@ -196,9 +200,18 @@ html.noscroll{overflow:hidden}
 .fm-price .pline.disc b{color:#c2620a}
 .fm-price .pline.book{background:var(--blue-soft);border-radius:12px;padding:8px 12px;margin-bottom:6px;border:0}
 .fm-price .pline.book b{color:var(--blue)}
+.fm-actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fm-actions button{display:flex;align-items:center;justify-content:center;gap:8px;border-radius:16px;padding:12px 14px;font-weight:700;font-size:15px;white-space:nowrap;border:0}
+.fm-actions .a-pdf{background:var(--ink);color:#fff}
+.fm-actions .a-story{background:var(--accent-soft);color:#8a4a0b}
+.fm-actions button.busy{opacity:.7;cursor:progress}
+.fm-actions svg{flex:none}
+@media (max-width:420px){.fm-actions button{font-size:14px;padding:12px 10px}}
 .fm-total{background:var(--blue);color:#fff;border-radius:22px;padding:16px 20px;display:flex;flex-direction:column;gap:2px}
 .fm-total small{font-size:14px;opacity:.85}
 .fm-total b{font-family:var(--display);font-size:clamp(30px,3.6vw,40px);font-weight:700;line-height:1.1}
+.fm-total .m2{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
+.fm-total .m2 em{font-style:normal;font-size:16px;font-weight:700;color:#fff;background:rgba(255,255,255,.16);border-radius:10px;padding:3px 10px;white-space:nowrap}
 .fm-total span{font-size:14px;color:#cfe6ff;font-weight:700}
 .fm-agent{display:flex;justify-content:space-between;align-items:center;gap:12px;background:var(--red-soft);border:1px solid var(--red);border-radius:18px;padding:12px 16px}
 .fm-agent span{display:flex;flex-direction:column;font-weight:700;color:var(--red);font-size:14px}
@@ -317,6 +330,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="share.js" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -339,7 +353,12 @@ const CONFIG = {
   // Рассрочка без удорожания от итоговой цены со скидкой: first% сейчас, остаток одним платежом через months месяцев
   installments: [
     {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', first: 70, months: 6}
-  ]
+  ],
+  // Ипотека для PDF и сторис: взнос down% от итоговой цены, платёж — аннуитет. Ставки — уточнить и поправить здесь.
+  mortgage: {down: 20, years: 30, programs: [
+    {name: 'Семейная ипотека', rate: 6, note: 'семьи с детьми до 6 лет'}
+  ]},
+  installmentText: 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».'
 };
 /* ========================================================================================= */
 
@@ -637,8 +656,8 @@ function fcard(f, multi) {
     <div class="m">${esc(f.dec)} · ${f.dk && f.dk < NOWQ ? 'дом сдан' : 'сдача ' + esc(f.d)}</div>
     <div class="prbox">
     ${f.steps.length ? `<div class="old num"><s>${fmt(f.pr)}</s><span class="save">выгода ${fmt(f.pr - f.fp)}</span></div>` : ''}
-    <div class="pr num">${fmt(f.fp)}</div>
-    <div class="pm num">${fmt(f.fp / f.a)} за м²${agentPrice(f) ? ` · агент: ${fmt(agentPrice(f))}` : ''}</div>
+    <div class="pr num">${fmt(f.fp)}<small>${fmt(f.fp / f.a)}/м²</small></div>
+    ${agentPrice(f) ? `<div class="pm num">агент: ${fmt(agentPrice(f))}</div>` : ''}
     </div>
   </a>`;
 }
@@ -649,6 +668,7 @@ function flatModal(f) {
   const ap = agentPrice(f);
   const hasBase = f.mp && f.mp > f.pr;
   const tile = (k, v) => v == null || v === '' || v === '—' ? '' : `<div><small>${k}</small><b>${esc(v)}</b></div>`;
+  const views = [['img', 'Планировка', f.img], ['flp', 'Поэтажный план', f.flp], ['sch', 'Расположение в доме', f.sch]].filter(v => v[2]);
   const tags = [f.dec, f.eu ? 'Европланировка' : '', f.ap ? 'Апартаменты' : '', f.ph ? 'Пентхаус' : '', f.dk && f.dk < NOWQ ? 'Дом сдан' : ''].filter(Boolean);
   return `
   <div class="fm-box" role="dialog" aria-modal="true" aria-label="${esc(rooms(f))}, ${esc(area(f.a))}">
@@ -659,6 +679,7 @@ function flatModal(f) {
         ${f.steps.length && !f.bk ? `<span class="fm-promo"><small>${f.steps.some(s => s.label) ? esc(f.steps[0].label.toLowerCase()) : 'доп. скидки'}</small>${discLabel(f).replace(' и −', ' и −')}</span>` : ''}
         ${f.bk ? '<span class="fm-promo bk"><small>статус</small>Бронь</span>' : ''}
       </div>
+      ${views.length > 1 ? `<div class="fm-views">${views.map(([k, l, u], i) => `<button class="${i ? '' : 'on'}" data-view="${esc(u)}">${l}</button>`).join('')}</div>` : ''}
       <div class="fm-img">${f.img ? `<a href="${esc(f.img)}" class="zoom"><img src="${esc(f.img)}" alt="Планировка квартиры"></a>` : '<span class="fine">Планировки нет в фиде</span>'}</div>
       ${f.img ? `<a href="${esc(f.img)}" class="zoom fm-full"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Открыть планировку крупнее</a>` : ''}
     </div>
@@ -684,8 +705,12 @@ function flatModal(f) {
       </div>
       <div class="fm-total num">
         <small>${f.steps.length ? 'Итоговая цена со скидкой' : 'Цена квартиры'}</small>
-        <b>${fmt(f.fp)}</b>
+        <div class="m2"><b>${fmt(f.fp)}</b><em>${fmt(f.fp / f.a)} за м²</em></div>
         ${hasBase && f.mp > f.fp ? `<span>выгода ${fmt(f.mp - f.fp)} (−${Math.round((1 - f.fp / f.mp) * 100)}%) от базовой цены</span>` : ''}
+      </div>
+      <div class="fm-actions">
+        <button class="a-pdf" data-pdf="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg><span>Скачать PDF</span></button>
+        <button class="a-story" data-story="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Сторис 9:16</span></button>
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
       ${installmentBlock(f)}
@@ -769,6 +794,14 @@ document.addEventListener('keydown', e => {
 window.addEventListener('hashchange', () => render(false));
 document.addEventListener('click', e => {
   const z = e.target.closest('a.zoom'); if (z) { e.preventDefault(); return lightbox(z.href); }
+  const v = e.target.closest('[data-view]');
+  if (v) {   // переключение: планировка / поэтажный план / расположение в доме
+    const box = v.closest('.fm-plan');
+    box.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b === v));
+    box.querySelectorAll('a.zoom').forEach(a => a.href = v.dataset.view);
+    box.querySelector('.fm-img img').src = v.dataset.view;
+    return;
+  }
   if (e.target.closest('[data-close]') || e.target.id === 'fm') return requestClose();
   const card = e.target.closest('a[href^="#kv-"]'); if (card && route() !== card.getAttribute('href').slice(1)) openedInApp = true;
   const t = e.target.closest('button'); if (!t) return;
