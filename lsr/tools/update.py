@@ -102,6 +102,18 @@ def save_sizes():
         os.replace(tmp, SIZES)
 
 
+# Исправления сроков сдачи, где фид ошибается: (начало названия корпуса, срок, год*10+квартал)
+DEADLINE_FIX = [
+    ('Парксайд, очередь 2', '3 кв. 2028', 20283),   # в фиде «2 кв. 2025» или пусто; по данным агентства (TrendAgent) — 3 кв. 2028
+]
+
+
+def fix_deadline(f):
+    for house, d, dk in DEADLINE_FIX:
+        if f['h'].startswith(house):
+            f['d'], f['dk'] = d, dk
+
+
 def extra_images(o, layout_url):
     """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
     Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
@@ -272,6 +284,8 @@ def main():
     pids = {p['id'] for p in projects}
     projects += [p for p in old_projects if p['id'] not in pids and any(f['p'] == p['id'] for f in out)]
 
+    for f in out:                    # и свежие квартиры, и брони
+        fix_deadline(f)
     out.sort(key=lambda f: (f['p'], f['pr']))
     data = {
         'updated': now_s,
