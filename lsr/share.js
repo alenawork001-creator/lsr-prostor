@@ -490,6 +490,10 @@ async function makeStory(f, vi = 0) {
   const isView = f.fl > CONFIG.viewAboveFloor;
   const famTitle = variant?.own ? variant.own.title : isView ? CONFIG.family.viewTitle : CONFIG.family.title;
   const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam || soft ? 160 : 110), fam ? 100 : soft ? 108 : 128, 900);
+  if (variant?.oneLine) {                       // короткий заголовок — одной строкой: уменьшаем шрифт, пока не поместится
+    let size = 120; for (; size > 50; size -= 2) { font(c, size, 900); if (c.measureText(variant.title).width <= W - 90) break; }
+    hl.size = size; hl.lines = [variant.title];
+  }
   const lh = hl.size * 1.02;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
   if (fam) text(c, CONFIG.family.overline, cx, 206, {size: 40, weight: 900, color: '#d9731a', align: 'center'});
