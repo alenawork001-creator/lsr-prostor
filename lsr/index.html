@@ -1032,6 +1032,21 @@ $('#search').addEventListener('submit', e => {
   if (q) location.hash = 'kv-' + q;
 });
 
+// Открытая вкладка сама подхватывает новую версию сайта: перезагружается, когда не открыто ни одно окно
+let appText = null, stale = false;
+async function checkVersion() {
+  try {
+    const t = await (await fetch(location.pathname + '?check=' + Date.now(), {cache: 'no-store'})).text();
+    if (!t.includes('</html>')) return;
+    if (appText === null) { appText = t; stale = !t.includes(document.querySelector('script[src^="share.js"]').getAttribute('src') + '"'); }
+    else if (t !== appText) stale = true;
+    const busy = document.querySelector('#fm, .sp, .pv, .lb, input:focus');
+    if (stale && !busy && Date.now() - (+sessionStorage.reloadedAt || 0) > 300000) { sessionStorage.reloadedAt = Date.now(); location.reload(); }
+  } catch (e) { /* нет связи — проверим позже */ }
+}
+checkVersion(); setInterval(checkVersion, 120000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) checkVersion(); });
+
 load(true);
 setInterval(() => load(false), CONFIG.pollSec * 1000);
 setInterval(liveLine, 30000);
