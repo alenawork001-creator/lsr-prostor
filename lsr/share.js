@@ -300,8 +300,10 @@ async function makePdf(f) {
 /* ---------- Сторис 1080×1920 (в стиле макета «Простор»: светлый фон, синий заголовок, персиковые плашки) ---------- */
 const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c89c', orange: '#f28a2e', strikeRed: '#e0262f'};
 
-// варианты сторис для этой квартиры (если у ЖК есть свои УТП)
-const storyVariants = f => (CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0);
+// варианты сторис для этой квартиры: семейный заголовок (большие квартиры) и свои УТП жилого комплекса
+const isFamily = f => f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area;
+const storyVariants = f => [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
+  ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0)];
 // главное преимущество — заголовок над планировкой
 function storyHeadline(f, p, v) {
   if (v) return v.title;
@@ -311,7 +313,9 @@ function storyHeadline(f, p, v) {
 }
 // второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
 function storyPerk(f, v) {
+  if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
+  if (v?.family) return 'ПРОСТОРНАЯ КВАРТИРА';                                                  // без повтора слова «семейная»
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
   if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
@@ -377,12 +381,14 @@ async function makeStory(f, vi = 0) {
   if (logo) contain(c, logo, cx - 180, 46, 360, 100);
 
   // заголовок-преимущество
-  const hl = fitLines(c, storyHeadline(f, p, variant), W - 110, 128, 900);
+  const fam = !!variant?.family, hlTop = fam ? 232 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
+  const hl = fitLines(c, fam ? CONFIG.family.title : storyHeadline(f, p, variant), W - (fam ? 200 : 110), fam ? 100 : 128, 900);
   const lh = hl.size * 1.02;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
-  hl.lines.forEach((l, i) => text(c, l, cx, 168 + hl.size * 0.82 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
+  if (fam) text(c, CONFIG.family.overline, cx, 206, {size: 40, weight: 900, color: '#d9731a', align: 'center'});
+  hl.lines.forEach((l, i) => text(c, l, cx, hlTop + hl.size * 0.82 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
   c.restore();
-  let y = 168 + hl.lines.length * lh + 26;
+  let y = hlTop + hl.lines.length * lh + 26;
 
   // планировка
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
@@ -393,10 +399,9 @@ async function makeStory(f, vi = 0) {
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
-  // плашки над планировкой: «Видовая» (высокий этаж) и «Семейная» (от 2 комнат и 50 м²)
+  // плашка над планировкой: «Видовая» (высокий этаж)
   const badges = [];
   if (f.fl > CONFIG.viewAboveFloor) badges.push(CONFIG.viewLabel);
-  if (f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area) badges.push(CONFIG.family.label);
   const stack = badges.length > 1 && !!f.bk;                      // при брони справа плашка «Бронь» — ставим друг под другом
   const bs = badges.length > 1 && !stack ? 28 : 36;
   const top2 = !badges.length ? 0 : stack ? 160 : 84;             // место под плашки сверху
