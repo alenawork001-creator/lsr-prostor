@@ -177,7 +177,7 @@ async function makePdf(f) {
   const top = 146, ph = 330, pw = 330;
   rr(c, M, top, pw, ph, 16, SH.surface);
   if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, M + 14, top + 14, pw - 28, ph - 28); c.restore(); }
-  else text(c, 'Планировки нет', M + pw / 2, top + ph / 2, {size: 12, color: SH.muted, align: 'center'});
+  else text(c, 'Планировка по запросу', M + pw / 2, top + ph / 2, {size: 12, color: SH.muted, align: 'center'});
 
   const fx = M + pw + 14, fw = W - M - fx;
   const facts = [
