@@ -130,6 +130,10 @@ def fix_type(f):
         f['eu'] = 1 if (f['a'] or 0) >= 88 else 0
 
 
+# Фото ЖК, добавленные агентством вручную (лежат в lsr/photos-extra/), показываются после фото из фида
+EXTRA_PHOTOS = {'Парксайд': ['photos-extra/parkside-1.jpg', 'photos-extra/parkside-2.jpg']}
+
+
 def extra_images(o, layout_url):
     """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
     Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
@@ -303,6 +307,9 @@ def main():
     for f in out:                    # и свежие квартиры, и брони
         fix_deadline(f)
         fix_type(f)
+    for p in projects:
+        own = EXTRA_PHOTOS.get(p['name'], [])
+        p['photos'] = [u for u in p['photos'] if u not in own] + own
     out.sort(key=lambda f: (f['p'], f['pr']))
     data = {
         'updated': now_s,
