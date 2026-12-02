@@ -34,7 +34,8 @@ function loadImg(src) {
     if (!src) return res(null);
     const im = new Image(); im.crossOrigin = 'anonymous';
     im.onload = () => res(im); im.onerror = () => res(null);
-    im.src = src + (src.includes('?') ? '&' : '?') + 'cors=1';   // отдельный ключ кэша: без CORS-копии из <img> на странице
+    // свой ключ кэша для каждого сайта: иначе браузер может подставить копию без нужного CORS-заголовка
+    im.src = src + (src.includes('?') ? '&' : '?') + 'cors=' + encodeURIComponent(location.host);
   });
 }
 function rr(c, x, y, w, h, r, fill, stroke) {
