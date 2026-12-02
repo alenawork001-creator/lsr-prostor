@@ -93,7 +93,10 @@ function download(blob, name) {
 document.head.insertAdjacentHTML('beforeend', `<style>
 .sp{position:fixed;inset:0;z-index:2000;background:rgba(1,46,69,.72);display:flex;align-items:center;justify-content:center;padding:16px}
 .sp-box{display:flex;flex-direction:column;align-items:center;gap:12px;max-height:100%}
-.sp-box img{height:min(calc(100vh - 150px),900px);max-width:calc(100vw - 32px);aspect-ratio:9/16;object-fit:contain;border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);background:#fff}
+.sp-pages{display:flex;flex-direction:column;align-items:center;gap:14px;overflow:auto;max-height:calc(100vh - 150px);padding:2px}
+.sp-pages img{border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.35);background:#fff;flex:none}
+.sp.story .sp-pages img{height:min(calc(100vh - 150px),900px);max-width:calc(100vw - 32px);aspect-ratio:9/16;object-fit:contain}
+.sp.pdf .sp-pages img{width:min(720px,calc(100vw - 32px));border-radius:8px}
 .sp-bar{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 .sp-bar button{border:0;border-radius:14px;padding:11px 18px;font-weight:700;font-size:15px;white-space:nowrap}
 .sp-main{background:var(--accent);color:#fff}
@@ -220,10 +223,13 @@ async function makePdf(f) {
     });
     text(c2, `ID квартиры ${f.id} · ${flatUrl(f)}`, M, H - 30, {size: 8, color: SH.muted, max: W - 2 * M});
     doc.addPage('a4', 'p');
-    doc.addImage(c2v.toDataURL('image/jpeg', 0.9), 'JPEG', 0, 0, W, H);
+    doc.__p2 = c2v.toDataURL('image/jpeg', 0.9);
+    doc.addImage(doc.__p2, 'JPEG', 0, 0, W, H);
   }
   doc.setProperties({title: `${p.name} — ${rooms(f)}, ${area(f.a)}`, author: 'Простор Недвижимость'});
-  doc.save(fileBase(f) + '.pdf');
+  const pages = [cv.toDataURL('image/jpeg', 0.8)];
+  if (extra.length) pages.push(doc.__p2);
+  filePreview({kind: 'pdf', blob: doc.output('blob'), name: fileBase(f) + '.pdf', pages});
 }
 
 /* ---------- Сторис 1080×1920 (в стиле макета «Простор»: светлый фон, синий заголовок, персиковые плашки) ---------- */
@@ -233,13 +239,15 @@ const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c8
 function storyHeadline(f, p) {
   if (f.dk && f.dk < NOWQ) return 'КВАРТИРА В ГОТОВОМ ДОМЕ!';
   if (f.steps.length) return `СКИДКА ${discLabel(f).replace(' и ', ' + ')} В ЖК ${p.name.toUpperCase()}!`;
-  return `${rooms(f).toUpperCase()} В ЖК ${p.name.toUpperCase()}`;
+  return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
 // второе преимущество — персиковая плашка под ценой
 function storyPerk(f) {
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   const ip = installmentPlan(f); if (ip) return `РАССРОЧКА ${ip.first}/${100 - ip.first}`;
-  return `СДАЧА ${f.d.toUpperCase()}`;
+  const base = f.mp && f.mp > f.fp ? f.mp : f.pr;
+  if (base > f.fp) return `ВЫГОДА ${(Math.floor((base - f.fp) / 1e4) / 100).toLocaleString('ru-RU')} МЛН ₽`;
+  return `${rooms(f).toUpperCase()} · ${area(f.a).toUpperCase()}`;
 }
 // подбираем размер шрифта, чтобы строки влезли по ширине; не больше 2 строк
 function fitLines(c, s, maxW, maxSize, weight) {
@@ -311,10 +319,6 @@ async function makeStory(f) {
   shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
   if (plan) contain(c, plan, cx - pw / 2 + 30, y + 30, pw - 60, ph - 60);
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
-  const tag = `${rooms(f)} · ${area(f.a)} · этаж ${f.fl}`;
-  font(c, 30, 700); const tw = c.measureText(tag).width + 44;
-  rr(c, cx - pw / 2 + 24, y + ph - 70, tw, 50, 25, 'rgba(11,42,74,.82)');
-  text(c, tag, cx - pw / 2 + 46, y + ph - 34, {size: 30, weight: 700, color: '#fff'});
   if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
   y += ph + 36;
 
@@ -346,43 +350,45 @@ async function makeStory(f) {
   text(c, `ЖК ${p.name}`, cx, y, {size: 54, weight: 900, color: ST.ink, align: 'center', max: W - 120});
   y += 34;
   const cw = 460, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
-  [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', p.addr.replace(/^Москва,\s*/, '').replace(/улица/i, 'ул.')],
-   [c2, iconHouse, due(f) === 'Дом сдан' ? 'Дом сдан' : 'Сдача ' + f.d, f.dec || '']].forEach(([x, icon, t1, t2]) => {
+  [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
+   [c2, iconHouse, due(f) === 'Дом сдан' ? 'Дом сдан' : `Сдача ${Math.floor(f.dk / 10) || f.d} г.`, '']].forEach(([x, icon, t1, t2]) => {
     shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
     icon(c, x + 34, y + ch / 2 - 40, 80);
     c.fillStyle = ST.orange; c.fillRect(x + 140, y + 34, 4, ch - 68);
-    text(c, t1, x + 166, y + ch / 2 - 6, {size: 38, weight: 900, color: ST.ink, max: cw - 190});
-    text(c, t2, x + 166, y + ch / 2 + 40, {size: 30, weight: 700, color: SH.muted, max: cw - 190});
+    if (t2) {
+      text(c, t1, x + 166, y + ch / 2 - 6, {size: 38, weight: 900, color: ST.ink, max: cw - 190});
+      text(c, t2, x + 166, y + ch / 2 + 40, {size: 30, weight: 700, color: SH.muted, max: cw - 190});
+    } else text(c, t1, x + 166, y + ch / 2 + 14, {size: 40, weight: 900, color: ST.ink, max: cw - 190});
   });
 
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  storyPreview(blob, fileBase(f) + '_stories.png');
+  filePreview({kind: 'story', blob, name: fileBase(f) + '_stories.png', pages: [URL.createObjectURL(blob)]});
 }
 
-/* Окно предпросмотра сторис: посмотреть, затем скачать / поделиться или просто сделать скриншот */
-function storyPreview(blob, name) {
+/* Окно предпросмотра: сначала смотрим, потом «Скачать» / «Поделиться» (или просто скриншот) */
+function filePreview({kind, blob, name, pages}) {
   document.querySelector('.sp')?.remove();
-  const url = URL.createObjectURL(blob);
-  const file = new File([blob], name, {type: 'image/png'});
+  const type = kind === 'pdf' ? 'application/pdf' : 'image/png';
+  const file = new File([blob], name, {type});
   const canShare = matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files: [file]});
-  const el = document.createElement('div'); el.className = 'sp';
-  el.innerHTML = `<div class="sp-box" role="dialog" aria-modal="true" aria-label="Сторис 9:16">
-      <img src="${url}" alt="Макет сторис 9:16">
+  const el = document.createElement('div'); el.className = 'sp ' + kind;
+  el.innerHTML = `<div class="sp-box" role="dialog" aria-modal="true" aria-label="${kind === 'pdf' ? 'PDF-предложение' : 'Сторис 9:16'}">
+      <div class="sp-pages">${pages.map((u, i) => `<img src="${u}" alt="${kind === 'pdf' ? 'Страница ' + (i + 1) : 'Макет сторис 9:16'}">`).join('')}</div>
       <div class="sp-bar">
         ${canShare ? '<button class="sp-main" data-sp="share">Поделиться / сохранить</button>' : ''}
-        <button class="${canShare ? 'sp-soft' : 'sp-main'}" data-sp="dl">Скачать PNG</button>
+        <button class="${canShare ? 'sp-soft' : 'sp-main'}" data-sp="dl">${kind === 'pdf' ? 'Сохранить PDF' : 'Скачать PNG'}</button>
         <button class="sp-soft" data-sp="close">Закрыть</button>
       </div>
-      <div class="sp-hint">${canShare ? 'Можно также удержать палец на картинке и выбрать «Сохранить в Фото».' : 'Файл 1080×1920 — сохранится в «Загрузки».'}</div>
+      <div class="sp-hint">${kind === 'pdf' ? `${pages.length} ${pages.length > 1 ? 'страницы' : 'страница'} A4 — сохранится в «Загрузки».` : canShare ? 'Можно также удержать палец на картинке и выбрать «Сохранить в Фото».' : 'Файл 1080×1920 — сохранится в «Загрузки».'}</div>
     </div>`;
-  const close = () => { el.remove(); URL.revokeObjectURL(url); document.removeEventListener('keydown', esc, true); };
+  const close = () => { el.remove(); pages.forEach(u => u.startsWith('blob:') && URL.revokeObjectURL(u)); document.removeEventListener('keydown', esc, true); };
   const esc = e => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', esc, true);
   el.addEventListener('click', async e => {
     const b = e.target.closest('[data-sp]');
     if (!b) { if (e.target === el) close(); return; }
     if (b.dataset.sp === 'close') return close();
-    if (b.dataset.sp === 'dl') { download(blob, name); b.textContent = 'Скачано ✓'; return; }
+    if (b.dataset.sp === 'dl') { download(blob, name); b.textContent = 'Сохранено ✓'; return; }
     try { await navigator.share({files: [file]}); } catch (err) { if (err.name !== 'AbortError') download(blob, name); }
   });
   document.body.append(el);
@@ -395,7 +401,7 @@ document.addEventListener('click', async e => {
   const f = BY[b.dataset.pdf || b.dataset.story]; if (!f || b.disabled) return;
   const label = b.innerHTML; b.disabled = true; b.classList.add('busy');
   b.querySelector('span').textContent = b.dataset.pdf ? 'Готовлю PDF…' : 'Рисую сторис…';
-  try { if (b.dataset.pdf) { await makePdf(f); toast('PDF скачан — ищите его в папке «Загрузки»'); } else await makeStory(f); }
+  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f)); }
   catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
   finally { b.disabled = false; b.classList.remove('busy'); b.innerHTML = label; }
 });
