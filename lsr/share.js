@@ -55,6 +55,8 @@ function contain(c, im, x, y, w, h) {
 // Только сама квартира: всё лишнее (компас, табличка с номером, подписи) закрашиваем белым.
 // Квартира — самый большой сплошной кусок рисунка (стены + заливка комнат). Тонкие линии и текст
 // сначала «стираем» (эрозия), чтобы табличка не цеплялась к квартире выносной линией.
+// планировки из каталога агентства уже без компаса и номеров, а заливка у них бледная — только обрезаем поля
+const cleanPlan = (f, im) => (f.img || '').startsWith('parkside2/') ? trimWhite(im) : planOnly(im);
 function planOnly(im) {
   if (!im) return null;
   try {
@@ -160,7 +162,7 @@ async function makePdf(f) {
   await fontsReady();
   const p = PRJ[f.p];
   const [rawPlan, logo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp')]);
-  const plan = planOnly(rawPlan);
+  const plan = cleanPlan(f, rawPlan);
   const W = 595, H = 842, S = 3;                    // A4 в пунктах, рисуем в 3× для чёткости
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
   const c = cv.getContext('2d'); c.scale(S, S);
@@ -305,7 +307,9 @@ const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c8
 // варианты сторис для этой квартиры: семейный заголовок (большие квартиры) и свои УТП жилого комплекса
 const isFamily = f => f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area;
 const familyOwn = f => f.r >= CONFIG.family.rooms ? CONFIG.familyByProject?.[PRJ[f.p]?.name] : null;
-const storyVariants = f => familyOwn(f) ? [{tab: CONFIG.family.tab, family: true, own: familyOwn(f)}]
+// у ЖК с вариантами по числу комнат (rooms) показываем только их
+const byRooms = f => { const l = CONFIG.storyVariants?.[PRJ[f.p]?.name] || []; return l.some(v => v.rooms) ? l.filter(v => f.r >= v.rooms[0] && f.r <= v.rooms[1]) : null; };
+const storyVariants = f => byRooms(f) ? byRooms(f) : familyOwn(f) ? [{tab: CONFIG.family.tab, family: true, own: familyOwn(f)}]
   : [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
      ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0)];
 // главное преимущество — заголовок над планировкой
@@ -323,6 +327,12 @@ function handover(f) {
 }
 // второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
 function storyPerk(f, v) {
+  if (v?.rooms) {                                     // Парксайд: главное УТП — лес; не повторяем то, что уже в заголовке
+    if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
+    if (!/лес/i.test(v.title)) return 'РЯДОМ ЛЕС';
+    if (v.title === 'Рядом лес') return f.r >= 2 ? 'БОЛЬШАЯ ПЛАНИРОВКА' : 'УЮТНАЯ ПЛАНИРОВКА';
+    return f.r === 0 ? 'ФУНКЦИОНАЛЬНАЯ ПЛАНИРОВКА' : f.r === 1 ? 'УДОБНАЯ ПЛАНИРОВКА' : 'БОЛЬШАЯ ПЛАНИРОВКА';
+  }
   if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
   if (v?.family) return f.fl > CONFIG.viewAboveFloor && !v.own ? CONFIG.family.viewPerk : 'ПРОСТОРНАЯ КВАРТИРА';   // без повторов с заголовком
@@ -354,7 +364,7 @@ function shadowCard(c, x, y, w, h, r, fill, stroke) {
 }
 // полупрозрачная белая подложка с плавными краями: много чуть смещённых слоёв вместо одной чёткой рамки
 function softCard(c, x, y, w, h, r) {
-  rr(c, x + 24, y + 24, w - 48, h - 48, r, 'rgba(255,255,255,.50)');
+  rr(c, x + 24, y + 24, w - 48, h - 48, r, 'rgba(255,255,255,.64)');
   for (let d = 22; d >= -34; d -= 2) rr(c, x + d, y + d, w - 2 * d, h - 2 * d, r + 24 - d, 'rgba(255,255,255,.045)');
 }
 function iconMetro(c, x, y, s) {   // красная «М» в круге
@@ -373,7 +383,7 @@ async function makeSpecialStory(f, spec) {
   await fontsReady();
   const p = PRJ[f.p], bg = CONFIG.storyPhoto?.[p.name];
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
-  const photo = bgPhoto || await loadImg(p.photos[0]), plan = planOnly(rawPlan);
+  const photo = bgPhoto || await loadImg(p.photos[0]), plan = cleanPlan(f, rawPlan);
   const W = 1080, H = 1920, cx = W / 2, GOLD = '#e9c481', NIGHT = '8,20,38';
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -449,10 +459,11 @@ async function makeStory(f, vi = 0) {
   if (CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
   await fontsReady();
   const p = PRJ[f.p];
-  const bg = CONFIG.storyPhoto?.[p.name];
+  const own = Object.entries(CONFIG.storyPhotoHouse || {}).find(([h]) => f.h.startsWith(h));
+  const bg = own ? own[1] : CONFIG.storyPhoto?.[p.name];
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
   const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;   // если выбранного фото нет — первое из ЖК
-  const plan = planOnly(rawPlan);
+  const plan = cleanPlan(f, rawPlan);
   const variants = storyVariants(f), variant = variants[vi];
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
@@ -474,10 +485,11 @@ async function makeStory(f, vi = 0) {
   if (logo) contain(c, logo, cx - 180, 46, 360, 100);
 
   // заголовок-преимущество
-  const fam = !!variant?.family, hlTop = fam ? 232 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
+  const soft = !!variant?.soft;
+  const fam = !!variant?.family, hlTop = fam ? 232 : soft ? 180 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
   const isView = f.fl > CONFIG.viewAboveFloor;
   const famTitle = variant?.own ? variant.own.title : isView ? CONFIG.family.viewTitle : CONFIG.family.title;
-  const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam ? 200 : 110), fam ? 100 : 128, 900);
+  const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam || soft ? 160 : 110), fam ? 100 : soft ? 108 : 128, 900);
   const lh = hl.size * 1.02;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
   if (fam) text(c, CONFIG.family.overline, cx, 206, {size: 40, weight: 900, color: '#d9731a', align: 'center'});
