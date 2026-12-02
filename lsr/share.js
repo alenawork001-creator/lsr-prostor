@@ -302,8 +302,10 @@ const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c8
 
 // варианты сторис для этой квартиры: семейный заголовок (большие квартиры) и свои УТП жилого комплекса
 const isFamily = f => f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area;
-const storyVariants = f => [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
-  ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0)];
+const familyOwn = f => f.r >= CONFIG.family.rooms ? CONFIG.familyByProject?.[PRJ[f.p]?.name] : null;
+const storyVariants = f => familyOwn(f) ? [{tab: CONFIG.family.tab, family: true, own: familyOwn(f)}]
+  : [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
+     ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => !v.studio || f.r === 0)];
 // главное преимущество — заголовок над планировкой
 function storyHeadline(f, p, v) {
   if (v) return v.title;
@@ -311,11 +313,17 @@ function storyHeadline(f, p, v) {
   if (f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f).replace(' и ', ' + ')}!`;
   return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
+// подпись о сдаче в нижней карточке
+function handover(f) {
+  if (due(f) === 'Дом сдан') return ['Дом сдан', ''];
+  const y = Math.floor(f.dk / 10);
+  return y === new Date().getFullYear() ? ['Сдача', 'в этом году'] : [`Сдача ${y || f.d} г.`, ''];
+}
 // второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
 function storyPerk(f, v) {
   if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
-  if (v?.family) return f.fl > CONFIG.viewAboveFloor ? CONFIG.family.viewPerk : 'ПРОСТОРНАЯ КВАРТИРА';   // без повторов с заголовком
+  if (v?.family) return f.fl > CONFIG.viewAboveFloor && !v.own ? CONFIG.family.viewPerk : 'ПРОСТОРНАЯ КВАРТИРА';   // без повторов с заголовком
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
   if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
@@ -341,6 +349,11 @@ function shadowCard(c, x, y, w, h, r, fill, stroke) {
   c.save(); c.shadowColor = 'rgba(11,42,74,.14)'; c.shadowBlur = 40; c.shadowOffsetY = 12;
   rr(c, x, y, w, h, r, fill); c.restore();
   if (stroke) rr(c, x, y, w, h, r, null, stroke);
+}
+// полупрозрачная белая подложка с плавными краями: много чуть смещённых слоёв вместо одной чёткой рамки
+function softCard(c, x, y, w, h, r) {
+  rr(c, x + 24, y + 24, w - 48, h - 48, r, 'rgba(255,255,255,.50)');
+  for (let d = 22; d >= -34; d -= 2) rr(c, x + d, y + d, w - 2 * d, h - 2 * d, r + 24 - d, 'rgba(255,255,255,.045)');
 }
 function iconMetro(c, x, y, s) {   // красная «М» в круге
   c.save(); c.fillStyle = '#e42313'; c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); c.fill();
@@ -383,7 +396,7 @@ async function makeStory(f, vi = 0) {
   // заголовок-преимущество
   const fam = !!variant?.family, hlTop = fam ? 232 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
   const isView = f.fl > CONFIG.viewAboveFloor;
-  const famTitle = isView ? CONFIG.family.viewTitle : CONFIG.family.title;
+  const famTitle = variant?.own ? variant.own.title : isView ? CONFIG.family.viewTitle : CONFIG.family.title;
   const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam ? 200 : 110), fam ? 100 : 128, 900);
   const lh = hl.size * 1.02;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
@@ -400,14 +413,14 @@ async function makeStory(f, vi = 0) {
   const priceH = cond ? 272 : 230;
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + 52 + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(800, H - y - below));
-  shadowCard(c, cx - pw / 2, y, pw, ph, 36, '#fff');
+  softCard(c, cx - pw / 2, y, pw, ph, 48);
   // плашка над планировкой: «Видовая квартира» (высокий этаж); в семейном варианте это уже сказано в заголовке
   const badges = [];
-  if (isView && !fam) badges.push(CONFIG.viewLabel);
+  if (isView && (!fam || variant.own)) badges.push(CONFIG.viewLabel);
   const stack = badges.length > 1 && !!f.bk;                      // при брони справа плашка «Бронь» — ставим друг под другом
   const bs = badges.length > 1 && !stack ? 28 : 36;
   const top2 = !badges.length ? 0 : stack ? 160 : 84;             // место под плашки сверху
-  if (plan) contain(c, plan, cx - pw / 2 + 24, y + 24 + top2, pw - 48, ph - 48 - top2);
+  if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, cx - pw / 2 + 36, y + 30 + top2, pw - 72, ph - 60 - top2); c.restore(); }   // белый фон планировки не рисует рамку
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
   font(c, bs, 900);
   const widths = badges.map(t => c.measureText(t).width + (bs > 30 ? 56 : 40));
@@ -449,7 +462,7 @@ async function makeStory(f, vi = 0) {
   // две карточки
   const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
   [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
-   [c2, iconHouse, due(f) === 'Дом сдан' ? 'Дом сдан' : `Сдача ${Math.floor(f.dk / 10) || f.d} г.`, '']].forEach(([x, icon, t1, t2]) => {
+   [c2, iconHouse, ...handover(f)]].forEach(([x, icon, t1, t2]) => {
     shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
     icon(c, x + 34, y + ch / 2 - 40, 80);
     c.fillStyle = ST.orange; c.fillRect(x + 140, y + 34, 4, ch - 68);

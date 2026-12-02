@@ -19,6 +19,7 @@ import io
 import json
 import os
 import re
+import struct
 import sys
 import time
 import urllib.request
@@ -29,6 +30,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'flats.json')
 PHOTOS = os.path.join(HERE, '..', 'photos')   # облегчённые копии фото ЖК (оригиналы в фиде весят до 20 МБ)
 PHOTO_MAX = 2000                               # px по длинной стороне
+SIZES = os.path.join(HERE, '..', 'imgsize.json')    # размеры картинок квартир (чтобы не запрашивать каждый раз)
+SCHEME_SIZES = ((1600, 920), (300, 300))            # такого размера в фиде схемы «где квартира в доме»; прочее — реклама и рендеры
+PROMO_SIZES = ((960, 960), (905, 905), (1080, 1080), (2000, 1500))   # рекламные карточки ЛСР: на сайте их не показываем
 HOLD_DAYS = 10          # сколько дней держать пропавшую квартиру как «Бронь»
 MIN_SHARE = 0.5         # если в фиде меньше половины прежних квартир — считаем фид сломанным
 MSK = dt.timezone(dt.timedelta(hours=3))
@@ -61,10 +65,48 @@ def num(x, cast=float):
         return None
 
 
+_sizes = None
+_sizes_new = 0
+
+
+def png_size(url):
+    """Ширина и высота PNG по первым байтам файла; результат запоминается в imgsize.json."""
+    global _sizes, _sizes_new
+    if _sizes is None:
+        try:
+            with open(SIZES, encoding='utf-8') as fh:
+                _sizes = json.load(fh)
+        except (OSError, ValueError):
+            _sizes = {}
+    url = https(url)
+    if url in _sizes:
+        return tuple(_sizes[url])
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'prostor-catalog/1.0', 'Range': 'bytes=0-31'})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            head = r.read(32)
+        if head[:8] != b'\x89PNG\r\n\x1a\n':
+            return None
+        _sizes[url] = list(struct.unpack('>II', head[16:24]))
+        _sizes_new += 1
+        return tuple(_sizes[url])
+    except Exception:  # noqa: BLE001 — не получилось: попробуем в следующий раз
+        return None
+
+
+def save_sizes():
+    if _sizes_new:
+        tmp = SIZES + '.tmp'
+        with open(tmp, 'w', encoding='utf-8') as fh:
+            json.dump(_sizes, fh, separators=(',', ':'), sort_keys=True)
+        os.replace(tmp, SIZES)
+
+
 def extra_images(o, layout_url):
     """Картинки конкретной квартиры (лежат в /files/orders/, фото ЖК — в /images/).
     Поэтажный план помечен в фиде PhotoType=realtyFloorLayout. Схема расположения в доме —
-    картинка без типа из той же загрузки (той же папки), что и планировка квартиры."""
+    картинка без типа из той же загрузки (той же папки), что и планировка, и подходящего размера:
+    в той же папке бывают ещё рекламные карточки ЛСР и рендеры дома."""
     folder = layout_url.rsplit('/', 1)[0] if layout_url else ''
     flp = sch = None
     for ph in o.findall('Photos/PhotoSchema'):
@@ -73,8 +115,9 @@ def extra_images(o, layout_url):
             continue
         if ph.findtext('PhotoType') == 'realtyFloorLayout':
             flp = flp or https(u)
-        elif folder and u.rsplit('/', 1)[0] == folder and u.lower().endswith('.png'):
-            sch = sch or https(u)
+        elif not sch and folder and u.rsplit('/', 1)[0] == folder and u.lower().endswith('.png') \
+                and png_size(u) in SCHEME_SIZES:
+            sch = https(u)
     return flp, sch
 
 
@@ -122,6 +165,8 @@ def parse(raw):
         desc = o.findtext('Description') or ''
         lay = o.find('LayoutPhoto/FullUrl')
         flp, sch = extra_images(o, lay.text if lay is not None else '')
+        if lay is not None and (lay.text or '').lower().endswith('.png') and png_size(lay.text) in PROMO_SIZES:
+            lay = None          # вместо планировки прислали рекламную карточку
         f = {
             'id': fid,
             'p': pid,
@@ -182,6 +227,7 @@ def main():
     else:
         raw, modified = download()
     fresh, projects = parse(raw)
+    save_sizes()
     if not fresh:
         sys.exit('Фид пустой — файл не меняю')
 
@@ -214,9 +260,14 @@ def main():
             continue
         if not f.get('bk'):
             gone += 1
+        if f.get('sch'):                                 # у брони данные старые — тоже убираем рекламную карточку вместо схемы
+            size = png_size(f['sch'])
+            if size and size not in SCHEME_SIZES:
+                del f['sch']
         f['bk'] = bk
         out.append(f)
 
+    save_sizes()
     # ЖК, у которых сегодня нет квартир в фиде, но есть брони, оставляем
     pids = {p['id'] for p in projects}
     projects += [p for p in old_projects if p['id'] not in pids and any(f['p'] == p['id'] for f in out)]
