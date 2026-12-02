@@ -1,6 +1,6 @@
 /* PDF-предложение по квартире (A4) и макет для сторис 9:16.
    Всё рисуется в браузере на canvas: планировки с stat.jcat.ru отдаются с CORS, поэтому их можно класть в файл.
-   Использует общие функции страницы: PRJ, CONFIG, DATA, fmt, rooms, area, due, discLabel, ruleFor, monthWord. */
+   Использует общие функции страницы: PRJ, CONFIG, DATA, fmt, rooms, area, due, discLabel, installmentPlans. */
 
 const SH = {
   blue: '#1879d4', blueDark: '#0f5fa8', blueSoft: '#ddebf8', ink: '#012e45', muted: '#536774', line: '#dce5ec',
@@ -9,12 +9,6 @@ const SH = {
 };
 
 /* ---------- расчёты ---------- */
-function installmentPlan(f) {
-  const r = ruleFor(CONFIG.installments, f); if (!r) return null;
-  const now = Math.round(f.fp * r.first / 100);
-  const d = new Date(); d.setMonth(d.getMonth() + r.months);
-  return {first: r.first, months: r.months, now, rest: f.fp - now, date: d.toLocaleDateString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric'})};
-}
 const fmtMln = n => (n / 1e6).toLocaleString('ru-RU', {maximumFractionDigits: 2}) + ' млн ₽';
 const flatUrl = f => location.origin + location.pathname + '#kv-' + f.id;
 const fileBase = f => `${PRJ[f.p].name} ${rooms(f)} ${String(f.a).replace('.', ',')} м2 ID${f.id}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, '_');
@@ -226,24 +220,32 @@ async function makePdf(f) {
   y += Math.max(lines.length * 19, th - 16) + 14;
 
   // способы покупки
-  // рассрочка (ипотеку не показываем)
-  const ip = installmentPlan(f);
-  const bw2 = W - 2 * M, bh2 = ip ? 150 : 64;
-  rr(c, M, y, bw2, bh2, 16, SH.accentSoft);
-  text(c, ip ? `Рассрочка ${ip.first}% / ${100 - ip.first}% на ${ip.months} ${monthWord(ip.months)}` : 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
-  if (ip) {
-    text(c, 'Без удорожания: считается от итоговой цены со скидкой, промежуточных платежей нет.', M + 18, y + 44, {size: 9.5, color: SH.muted, max: bw2 - 36});
-    const cw3 = (bw2 - 20 - 16) / 3;
-    [[`Сейчас · ${ip.first}%`, fmt(ip.now), 'первоначальный взнос'],
-     [`Через ${ip.months} ${monthWord(ip.months)} · ${100 - ip.first}%`, fmt(ip.rest), `ориентир ${ip.date}`],
-     ['Итого', fmt(f.fp), 'как при 100% оплате']].forEach(([k, v, n], i) => {
-      const xx = M + 10 + i * (cw3 + 8);
-      rr(c, xx, y + 56, cw3, 82, 12, SH.white);
-      text(c, k, xx + 12, y + 76, {size: 9.5, color: SH.muted, max: cw3 - 24});
-      text(c, v, xx + 12, y + 104, {size: 15, weight: 900, color: i === 2 ? SH.ink : SH.accentInk, max: cw3 - 24});
-      text(c, n, xx + 12, y + 124, {size: 8.5, color: SH.muted, max: cw3 - 24});
+  // рассрочка (ипотеку не показываем): таблица всех программ для этой квартиры
+  const L = installmentPlans(f), bw2 = W - 2 * M;
+  if (L.length) {
+    const rh = 22, extra = L.find(x => x.extra), bh2 = 54 + L.length * rh + (extra ? 30 : 18);
+    rr(c, M, y, bw2, bh2, 16, SH.accentSoft);
+    text(c, 'Рассрочка', M + 16, y + 22, {size: 13, weight: 900, color: SH.accentInk});
+    const col = [M + 18, M + 212, M + 318, M + 420, M + bw2 - 16];
+    ['Взнос и срок', 'Первый взнос', 'Ежемесячно', 'Остаток', 'Остаток вносится'].forEach((t, k) =>
+      text(c, t, col[k], y + 42, {size: 8.5, color: SH.muted, align: k ? 'right' : 'left'}));
+    L.forEach((p, i) => {
+      const yy = y + 48 + i * rh;
+      rr(c, M + 10, yy, bw2 - 20, rh - 3, 7, SH.white);
+      text(c, `${p.first}% · ${p.term}${p.extra ? ' *' : ''}`, col[0], yy + 13, {size: 9.5, weight: 700, max: 122});
+      text(c, fmt(p.now), col[1], yy + 13, {size: 9.5, weight: 700, align: 'right'});
+      text(c, p.pays ? `${fmt(p.monthly)} × ${p.pays}` : '—', col[2], yy + 13, {size: 9.5, align: 'right'});
+      text(c, fmt(p.rest), col[3], yy + 13, {size: 9.5, weight: 900, color: SH.accentInk, align: 'right'});
+      text(c, p.when, col[4], yy + 13, {size: 9.5, align: 'right'});
     });
-  } else wrap(c, CONFIG.installmentText || 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».', M + 18, y + 46, bw2 - 36, 13, {size: 10, color: SH.muted});
+    let ny = y + 48 + L.length * rh + 11;
+    if (extra) { text(c, `* Суммируется со скидкой до ${extra.extra}%: ещё до −${fmt(extra.extraCut)}.`, M + 16, ny, {size: 9, weight: 700, color: SH.accentInk, max: bw2 - 32}); ny += 13; }
+    text(c, `Расчёт от цены ${fmt(f.fp)} при брони сегодня.`, M + 16, ny, {size: 8.5, color: SH.muted, max: bw2 - 32});
+  } else {
+    rr(c, M, y, bw2, 64, 16, SH.accentSoft);
+    text(c, 'Рассрочка', M + 18, y + 26, {size: 14, weight: 900, color: SH.accentInk});
+    wrap(c, CONFIG.installmentText || 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».', M + 18, y + 46, bw2 - 36, 13, {size: 10, color: SH.muted});
+  }
 
   // подвал
   c.fillStyle = SH.line; c.fillRect(M, H - 46, W - 2 * M, 1);
@@ -294,7 +296,6 @@ function storyHeadline(f, p) {
 // второе преимущество — персиковая плашка под ценой (без сумм «выгоды», чтобы не спорить с ценами выше)
 function storyPerk(f) {
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
-  const ip = installmentPlan(f); if (ip) return `РАССРОЧКА ${ip.first}/${100 - ip.first}`;
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
   if (f.r === 1) return 'УЮТНАЯ КВАРТИРА';
   return 'КЛАССНАЯ СЕМЕЙНАЯ КВАРТИРА';

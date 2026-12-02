@@ -236,7 +236,17 @@ html.noscroll{overflow:hidden}
 .fm-agent b{font-size:24px;color:var(--red)}
 .fm-info .inst{padding:0;background:none;border-radius:0}
 .fm-info .inst h2{font-size:20px}
-.fm-info .ig b{font-size:22px}
+.fm-info .ig{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.fm-info .ig div{padding:12px 14px;border-radius:16px;min-width:0}
+.fm-info .ig b{font-size:clamp(17px,1.6vw,20px);white-space:nowrap}
+@media (max-width:420px){.fm-info .ig{grid-template-columns:1fr}}
+.ig .i4{background:var(--surface)}
+.ip-tabs{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.ip-tabs button{border:1px solid var(--line);background:#fff;border-radius:14px;padding:8px 12px;font-weight:700;font-size:14px;display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0}
+.ip-tabs button small{font-weight:400;font-size:12px;opacity:.75}
+.ip-tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
+.pline b{white-space:nowrap}
+.ip-note{background:var(--accent-soft);color:#8a4a0b;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700}
 @media (max-width:860px){
   #fm{padding:0;align-items:stretch}
   .fm-box{grid-template-columns:1fr;grid-template-rows:auto auto;border-radius:0;height:100%;overflow-y:auto;align-content:start;padding:10px}
@@ -371,7 +381,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=11" defer></script>
+<script src="share.js?v=12" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -393,9 +403,17 @@ const CONFIG = {
     {project: 'ВЕЙВ', steps: [5]},   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
     {project: 'Обручева 30', steps: [5]}   // ЖК Обручева 30, все корпуса: −5% от цены сайта
   ],
-  // Рассрочка без удорожания от итоговой цены со скидкой: first% сейчас, остаток одним платежом через months месяцев
+  // Программы рассрочки, расчёт от итоговой цены квартиры (с агентской скидкой, если она есть).
+  // first — первый взнос, %; monthly — ежемесячный платёж до последнего месяца; остаток вносится в последний месяц.
+  // Срок: months (число месяцев) или until ('год-месяц' последнего платежа). upTo — «до N месяцев».
+  // extra — программа суммируется со скидкой до extra % (в расчёт не включена, показывается отдельной строкой).
   installments: [
-    {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', first: 70, months: 6}
+    {project: 'ЗИЛАРТ', houses: ['Дом 18', 'Дом 21', 'дом 33'], first: 20, monthly: 50000, months: 3},
+    {project: 'ЗИЛАРТ', houses: ['Дом 18', 'Дом 21', 'дом 33'], first: 30, monthly: 50000, months: 6},
+    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 50, monthly: 50000, months: 12, upTo: true, extra: 2},
+    {project: 'ЗИЛАРТ', houses: ['Дом 21'], first: 50, monthly: 50000, until: '2027-10', extra: 2},
+    {project: 'ЗИЛАРТ', houses: ['дом 33'], first: 50, monthly: 50000, until: '2027-09', extra: 2},
+    {project: 'ЗИЛАРТ', houses: ['Дом 18'], first: 70, months: 6}        // без удорожания, одним платежом
   ],
   installmentText: 'Условия рассрочки застройщика — по запросу у менеджера «Простор Недвижимость».'
 };
@@ -419,23 +437,45 @@ function applyDiscounts(f, pname) {
   if (rule) for (const pct of rule.steps) { const next = Math.round(x * (1 - pct / 100)); f.steps.push({pct, from: x, cut: x - next, to: next, label: CONFIG.discountName}); x = next; }
   f.fp = x;
 }
-const ruleFor = (list, f) => list.find(r => (!r.house || f.h.toUpperCase().includes(r.house.toUpperCase())) && (!r.project || r.project === PRJ[f.p]?.name));
 const monthWord = n => plural(n, 'месяц', 'месяца', 'месяцев');
+const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
+const MON_G = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
+// все программы рассрочки для квартиры с расчётом при брони сегодня; истёкшие по сроку не показываются
+function installmentPlans(f) {
+  const pname = PRJ[f.p]?.name, today = new Date();
+  return CONFIG.installments
+    .filter(r => r.project === pname && r.houses.some(h => f.h.toLowerCase().includes(h.toLowerCase())))
+    .map(r => {
+      let n = r.months, uy = 0, um = 0;
+      if (r.until) { [uy, um] = r.until.split('-').map(Number); n = (uy - today.getFullYear()) * 12 + (um - 1 - today.getMonth()); }
+      if (n < 1) return null;
+      const now = Math.round(f.fp * r.first / 100);
+      const pays = r.monthly ? n - 1 : 0;                       // в последний месяц вместо 50 000 вносится весь остаток
+      const rest = f.fp - now - pays * (r.monthly || 0);
+      if (rest <= 0) return null;
+      const last = new Date(today.getFullYear(), today.getMonth() + n, 1);
+      const term = r.until ? `до ${MON_G[um - 1]} ${uy}` : `${r.upTo ? 'до ' : ''}${n} ${r.upTo ? 'месяцев' : monthWord(n)}`;
+      return {...r, n, now, pays, rest, term, when: `${MON[last.getMonth()]} ${last.getFullYear()}`, extraCut: r.extra ? Math.round(f.fp * r.extra / 100) : 0};
+    }).filter(Boolean);
+}
+let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
 function installmentBlock(f) {
-  const r = ruleFor(CONFIG.installments, f); if (!r) return '';
-  const now = Math.round(f.fp * r.first / 100), rest = f.fp - now, rp = 100 - r.first;
-  const d = new Date(); d.setMonth(d.getMonth() + r.months);
-  const dd = d.toLocaleDateString('ru-RU', {day: '2-digit', month: '2-digit', year: 'numeric'});
+  const L = installmentPlans(f); if (!L.length) return '';
+  const i = ipSel.id === f.id && ipSel.i < L.length ? ipSel.i : 0, p = L[i];
+  const about = p.monthly
+    ? `Первый взнос ${p.first}%, дальше по ${fmt(p.monthly)} в месяц, весь остаток — на ${p.n}-й месяц.${p.upTo ? ` Расчёт на максимальный срок ${p.n} месяцев.` : ''}`
+    : `Без удорожания: ${p.first}% сейчас, остаток одним платежом через ${p.n} ${monthWord(p.n)}, промежуточных платежей нет.`;
   return `<div class="card inst">
-    <h2>Рассрочка ${r.first}% / ${rp}% на ${r.months} ${monthWord(r.months)}</h2>
-    <p class="muted">Без удорожания: считается от итоговой цены со скидкой. ${r.first}% вносится сейчас, остаток — одним платежом через ${r.months} ${monthWord(r.months)}, промежуточных платежей нет.</p>
+    <h2>Рассрочка</h2>
+    <div class="ip-tabs">${L.map((x, k) => `<button class="${k === i ? 'on' : ''}" data-ip="${k}">Взнос ${x.first}%<small>${x.term}</small></button>`).join('')}</div>
+    <p class="muted">${about}</p>
     <div class="ig num">
-      <div class="i1"><small>Сейчас · ${r.first}%</small><b>${fmt(now)}</b><span>первоначальный взнос</span></div>
-      <div class="i2"><small>Через ${r.months} ${monthWord(r.months)} · ${rp}%</small><b>${fmt(rest)}</b><span>остаток одним платежом, ориентир ${dd} при брони сегодня</span></div>
-      <div class="i3"><small>Итого</small><b>${fmt(f.fp)}</b><span>без удорожания, как при 100% оплате</span></div>
+      <div class="i1"><small>Сейчас · ${p.first}%</small><b>${fmt(p.now)}</b><span>первоначальный взнос</span></div>
+      ${p.pays ? `<div class="i4"><small>Ежемесячно</small><b>${fmt(p.monthly)}</b><span>${p.pays} ${plural(p.pays, 'платёж', 'платежа', 'платежей')}, всего ${fmt(p.pays * p.monthly)}</span></div>` : ''}
+      <div class="i2"><small>Остаток · ${p.n}-й месяц</small><b>${fmt(p.rest)}</b><span>${p.when}, при брони сегодня</span></div>
+      <div class="i3"><small>Всего</small><b>${fmt(f.fp)}</b><span>${f.steps.length ? 'цена ' + esc(CONFIG.discountWith) : 'цена квартиры'}</span></div>
     </div>
-    <div class="ibar"><i style="width:${r.first}%"></i></div>
-    <div class="ilab"><span>${r.first}% сейчас</span><span>${rp}% через ${r.months} мес.</span></div>
+    ${p.extra ? `<div class="ip-note">Суммируется со скидкой до ${p.extra}%: ещё до −${fmt(p.extraCut)}.</div>` : ''}
   </div>`;
 }
 // не растягиваем планировку больше её настоящего размера — иначе она расплывается
@@ -872,6 +912,8 @@ document.addEventListener('click', e => {
   const z = e.target.closest('a.zoom'); if (z) { e.preventDefault(); return lightbox(z.href); }
   const gi = e.target.closest('.gal img');
   if (gi) { const gp = getP(route()); if (gp?.photos?.length) return photoViewer(gp.photos, +gi.parentElement.dataset.i); }
+  const ib = e.target.closest('[data-ip]');
+  if (ib) { ipSel = {id: modalFlat, i: +ib.dataset.ip}; ib.closest('.inst').outerHTML = installmentBlock(BY[modalFlat]); return; }
   const v = e.target.closest('[data-view]');
   if (v) {   // переключение: планировка / поэтажный план / расположение в доме
     const box = v.closest('.fm-plan');
