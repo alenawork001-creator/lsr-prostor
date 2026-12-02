@@ -158,7 +158,7 @@ def add_parkside2(f):
         f['img'] = x['img']
     if x.get('flp') and (not f.get('flp') or f['flp'].startswith('parkside2/')):
         f['flp'] = x['flp']
-    f['view'] = {'лес': 'на лес', 'улица': 'на улицу'}.get(x['view'], 'на ' + x['view'])
+    f['view'] = {'лес': 'на парк', 'улица': 'на улицу'}.get(x['view'], 'на ' + x['view'])
 
 
 def extra_images(o, layout_url):

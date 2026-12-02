@@ -389,21 +389,21 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=35" defer></script>
+<script src="share.js?v=36" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
   // Свои варианты сторис по ЖК: заголовок-УТП, переключаются в окне предпросмотра. studio — только для студий.
   storyVariants: {
-    // Парксайд: УТП — рядом лес. rooms — для скольких комнат вариант (0 — студии); soft — заголовок обычными буквами
+    // Парксайд: УТП — рядом парк. rooms — для скольких комнат вариант (0 — студии); soft — заголовок обычными буквами
     'Парксайд': [
       {tab: 'Под аренду', title: 'Квартира под аренду', oneLine: true, rooms: [0, 0], soft: true},
-      {tab: 'Студия у леса', title: 'Студия у леса', oneLine: true, rooms: [0, 0], soft: true},
-      {tab: 'Семья у леса', title: 'Квартира для семьи у леса', rooms: [2, 9], soft: true},
+      {tab: 'Студия у парка', title: 'Студия у парка', oneLine: true, rooms: [0, 0], soft: true},
+      {tab: 'Семья у парка', title: 'Квартира для семьи у парка', rooms: [2, 9], soft: true},
       {tab: 'Комфортная', title: 'Комфортная квартира для семьи', rooms: [2, 9], soft: true},
-      {tab: 'Дом у леса', title: 'Дом у леса — уникальная цена', rooms: [2, 9], soft: true},
+      {tab: 'Дом у парка', title: 'Дом у парка — уникальная цена', rooms: [2, 9], soft: true},
       {tab: 'Под аренду', title: 'Квартира под аренду', oneLine: true, rooms: [1, 1], soft: true},
-      {tab: 'Уютная у леса', title: 'Уютная квартира у леса', oneLine: true, rooms: [1, 2], soft: true}
+      {tab: 'Уютная у парка', title: 'Уютная квартира у парка', oneLine: true, rooms: [1, 2], soft: true}
     ],
     'Обручева 30': [
       {tab: 'Под аренду', title: 'КВАРТИРА ПОД АРЕНДУ!'},
