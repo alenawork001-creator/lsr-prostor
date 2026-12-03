@@ -366,10 +366,11 @@ function softCard(c, x, y, w, h, r) {
   rr(c, x + 24, y + 24, w - 48, h - 48, r, 'rgba(255,255,255,.64)');
   for (let d = 22; d >= -34; d -= 2) rr(c, x + d, y + d, w - 2 * d, h - 2 * d, r + 24 - d, 'rgba(255,255,255,.045)');
 }
-function iconMetro(c, x, y, s) {   // красная «М» в круге
-  c.save(); c.fillStyle = '#e42313'; c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); c.fill();
-  text(c, 'М', x + s / 2, y + s * 0.7, {size: s * 0.58, weight: 900, color: '#fff', align: 'center'}); c.restore();
-}
+const metroIcon = station => (c, x, y, s) => {   // «М» в круге цвета ветки метро (CONFIG.metroLines)
+  const [bg, letter = '#fff'] = CONFIG.metroLines?.[station] || ['#e42313'];
+  c.save(); c.fillStyle = bg; c.beginPath(); c.arc(x + s / 2, y + s / 2, s / 2, 0, Math.PI * 2); c.fill();
+  text(c, 'М', x + s / 2, y + s * 0.7, {size: s * 0.58, weight: 900, color: letter, align: 'center'}); c.restore();
+};
 function iconHouse(c, x, y, s) {   // дом линиями в цвет бренда
   c.save(); c.strokeStyle = ST.blue; c.lineWidth = s * 0.07; c.lineJoin = 'round'; c.beginPath();
   c.moveTo(x + s * .1, y + s * .48); c.lineTo(x + s * .5, y + s * .12); c.lineTo(x + s * .9, y + s * .48);
@@ -442,7 +443,7 @@ async function makeSpecialStory(f, spec) {
   y += 244 + 36;
 
   const cw = 448, ch = 140, gap = 24;
-  [[cx - cw - gap / 2, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'], [cx + gap / 2, iconHouse, ...handover(f)]].forEach(([x0, icon, t1, t2]) => {
+  [[cx - cw - gap / 2, metroIcon(p.metro), p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'], [cx + gap / 2, iconHouse, ...handover(f)]].forEach(([x0, icon, t1, t2]) => {
     shadowCard(c, x0, y, cw, ch, 32, 'rgba(255,255,255,.94)');
     icon(c, x0 + 30, y + ch / 2 - 40, 80);
     c.fillStyle = '#c99c4f'; c.fillRect(x0 + 136, y + 34, 4, ch - 68);
@@ -561,7 +562,7 @@ async function makeStory(f, vi = 0) {
 
   // две карточки
   const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
-  [[c1, iconMetro, p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
+  [[c1, metroIcon(p.metro), p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
    [c2, iconHouse, ...handover(f)]].forEach(([x, icon, t1, t2]) => {
     shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
     icon(c, x + 34, y + ch / 2 - 40, 80);
