@@ -308,7 +308,7 @@ const ST = {blue: '#0d55b3', ink: '#0b2a4a', peach: '#fde4cc', peachLine: '#f6c8
 const isFamily = f => f.r >= CONFIG.family.rooms && f.a >= CONFIG.family.area;
 const familyOwn = f => f.r >= CONFIG.family.rooms ? CONFIG.familyByProject?.[PRJ[f.p]?.name] : null;
 // у ЖК с вариантами по числу комнат (rooms) показываем только их
-const byRooms = f => { const l = CONFIG.storyVariants?.[PRJ[f.p]?.name] || []; return l.some(v => v.rooms) ? l.filter(v => f.r >= v.rooms[0] && f.r <= v.rooms[1]) : null; };
+const byRooms = f => { const l = CONFIG.storyVariants?.[PRJ[f.p]?.name] || []; return l.some(v => v.rooms) ? l.filter(v => f.r >= v.rooms[0] && f.r <= v.rooms[1] && (!v.house || f.h.startsWith(v.house)) && (!v.fin || (f.dec && f.dec !== 'Без отделки'))) : null; };
 const storyVariants = f => byRooms(f) ? byRooms(f) : familyOwn(f) ? [{tab: CONFIG.family.tab, family: true, own: familyOwn(f)}]
   : [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
      ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => (!v.studio || f.r === 0) && (!v.r || (f.r >= v.r[0] && f.r <= v.r[1])))];

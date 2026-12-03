@@ -406,7 +406,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=38" defer></script>
+<script src="share.js?v=39" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -414,6 +414,8 @@ const CONFIG = {
   storyVariants: {
     // Парксайд: УТП — рядом парк. rooms — для скольких комнат вариант (0 — студии); soft — заголовок обычными буквами
     'Парксайд': [
+      // студии 1 очереди с отделкой: house — начало названия корпуса, fin — только с отделкой
+      {tab: 'Готовая под аренду', title: 'Готовая квартира под аренду с ремонтом', rooms: [0, 0], soft: true, house: 'Парксайд, очередь 1', fin: true},
       {tab: 'Под аренду', title: 'Квартира под аренду', oneLine: true, rooms: [0, 0], soft: true},
       {tab: 'Студия у парка', title: 'Студия у парка', oneLine: true, rooms: [0, 0], soft: true},
       {tab: 'Семья у парка', title: 'Квартира для семьи у парка', rooms: [2, 9], soft: true},
