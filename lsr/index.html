@@ -551,7 +551,7 @@ function mortgageCalc(price) {
   const n = MC.years * 12, sub = Math.min(n, M.subsidyYears * 12), r1 = rate / 100 / 12, r2 = M.marketRate / 100 / 12;
   const annuity = (r, k) => k ? (r ? (1 - Math.pow(1 + r, -k)) / r : k) : 0;
   const pay = loan / (annuity(r1, sub) + annuity(r2, n - sub) / Math.pow(1 + r1, sub));
-  return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay), over: Math.round(pay) * n - loan};
+  return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay)};
 }
 const yearsWord = n => plural(n, 'год', 'года', 'лет');
 function mortgageResult(price) {
@@ -562,8 +562,7 @@ function mortgageResult(price) {
   return `${x.capped ? `<div class="mc-warn">Лимит кредита по семейной ипотеке — ${fmt(x.limit)}. Взнос нужно увеличить до ${fmt(x.down)} (${Math.round(x.down / price * 100)}%).</div>` : ''}
     <div class="mc-pay"><small>Ежемесячный платёж</small><b>${fmt(x.pay)}</b><span>${rates}${x.half ? ` (взнос от ${M.halfDown}%)` : ''} · ${x.n} ${plural(x.n, 'платёж', 'платежа', 'платежей')}</span></div>
     <div class="mc-line"><span>Первоначальный взнос</span><b>${fmt(x.down)}</b></div>
-    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>
-    <div class="mc-line"><span>Переплата за ${MC.years} ${yearsWord(MC.years)}</span><b>${fmt(x.over)}</b></div>`;
+    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>`;
 }
 function mortgageBlock(f) {
   const M = CONFIG.mortgage;
