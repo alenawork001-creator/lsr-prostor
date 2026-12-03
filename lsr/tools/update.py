@@ -108,6 +108,17 @@ DEADLINE_FIX = [
 ]
 
 
+def canon_house(h):
+    """ЛСР переименовывает корпуса Парксайда в фиде («2 очередь, корп. 1»). Приводим к одному виду:
+    на эти названия завязаны сроки, планировки, фильтр очередей и сторис."""
+    m = re.match(r'(\d) очередь, корп\. (\d)$', h)
+    if m:
+        return f'Парксайд, очередь {m[1]}, к. {m[2]}'
+    if h == 'Красного Маяка, 26А (1 очередь)':
+        return 'Парксайд, очередь 1, Красного Маяка, 26А'
+    return h
+
+
 def fix_deadline(f):
     for house, d, dk in DEADLINE_FIX:
         if f['h'].startswith(house):
@@ -332,6 +343,7 @@ def main():
     projects += [p for p in old_projects if p['id'] not in pids and any(f['p'] == p['id'] for f in out)]
 
     for f in out:                    # и свежие квартиры, и брони
+        f['h'] = canon_house(f['h'])
         fix_deadline(f)
         fix_type(f)
         add_parkside2(f)

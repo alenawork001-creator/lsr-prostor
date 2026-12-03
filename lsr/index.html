@@ -251,6 +251,23 @@ html.noscroll{overflow:hidden}
 .ip-tabs button.on{background:var(--blue);border-color:var(--blue);color:#fff}
 .pline b{white-space:nowrap}
 .fm-total .cond{background:rgba(255,255,255,.16);border-radius:10px;padding:7px 11px;margin-top:6px;font-size:13px;color:#fff}
+.mc{display:flex;flex-direction:column;gap:10px}
+.mc h2{margin:6px 0 0;font-size:20px}
+.mc-base{background:var(--mint);border-radius:14px;padding:11px 14px;font-weight:700;font-size:14px}
+.mc-lab{font-size:13px;color:var(--muted)}
+.mc-kids{display:flex;flex-wrap:wrap;gap:6px}
+.mc-kids button{display:flex;align-items:center;gap:8px;border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 6px 6px 13px;font-size:14px;white-space:nowrap}
+.mc-kids i{font-style:normal;font-size:12px;font-weight:700;background:var(--accent);color:#fff;border-radius:999px;padding:2px 8px}
+.mc-kids button.on{background:var(--accent);border-color:var(--accent);color:#fff}.mc-kids button.on i{background:#fff;color:var(--accent)}
+.mc-range{display:flex;align-items:center;gap:12px}
+.mc-range input{flex:1;min-width:0;accent-color:var(--accent)}
+.mc-range b{min-width:64px;text-align:right;white-space:nowrap}
+.mc-res{display:flex;flex-direction:column;gap:10px}
+.mc-warn,.mc-note{background:var(--accent-soft);border-radius:14px;padding:11px 14px;font-size:13px}
+.mc-pay{background:var(--blue-soft);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
+.mc-pay small,.mc-pay span{font-size:13px;color:var(--muted)}
+.mc-pay b{font-family:var(--display);font-size:30px;line-height:1.15}
+.mc-line{display:flex;justify-content:space-between;gap:12px;font-size:14px}.mc-line span{color:var(--muted)}.mc-line b{white-space:nowrap}
 .ip-note{background:var(--accent-soft);color:#8a4a0b;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700}
 @media (max-width:860px){
   #fm{padding:0;align-items:stretch}
@@ -433,6 +450,12 @@ const CONFIG = {
   specialStories: {
     '8642522': {overline: 'ДВУХУРОВНЕВАЯ КВАРТИРА', title: 'Последний пентхаус рядом с МГУ', chips: ['2 уровня', 'Камин']}   // Обручева 30, 119,3 м², 57 этаж
   },
+  // Калькулятор семейной ипотеки в окне квартиры. rates — [подпись, ставка % годовых] по числу детей;
+  // limit — максимальная сумма кредита: если не хватает, взнос увеличивается.
+  // Москва и МО, договоры с 01.10.2026 (по таблице агентства). rates — [подпись, ставка %, лимит льготного кредита].
+  // halfDown: при взносе от 50 % ставка не выше halfRate. Субсидия действует subsidyYears лет, дальше — marketRate %.
+  mortgage: {rates: [['1 ребёнок', 12, 12000000], ['2 ребёнка', 10, 15000000], ['3 ребёнка', 8, 18000000], ['4 ребёнка', 6, 18000000], ['5 и более', 4, 18000000]],
+             minDown: 20, maxDown: 90, minYears: 1, maxYears: 30, halfDown: 50, halfRate: 6, subsidyYears: 15, marketRate: 16},
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000
@@ -515,6 +538,60 @@ function installmentPlans(f) {
       return {...r, n, now, pays, rest, term, price, disc, discCut: f.pr - price, extra, when: `${MON[last.getMonth()]} ${last.getFullYear()}`, extraCut: extra ? Math.round(price * extra / 100) : 0};
     }).filter(Boolean);
 }
+/* ===== Семейная ипотека: аннуитетный платёж от цены квартиры ===== */
+const MC = {kids: 0, down: CONFIG.mortgage.minDown, years: CONFIG.mortgage.maxYears};
+const pmt = (sum, rate, n) => { const r = rate / 100 / 12; return r ? sum * r / (1 - Math.pow(1 + r, -n)) : sum / n; };
+function mortgageCalc(price) {
+  const M = CONFIG.mortgage, [, base, limit] = M.rates[MC.kids];
+  let down = Math.round(price * MC.down / 100), loan = price - down;
+  const capped = loan > limit; if (capped) { loan = limit; down = price - loan; }
+  const half = down / price >= M.halfDown / 100 && M.halfRate < base, rate = half ? M.halfRate : base;
+  const n = MC.years * 12, sub = Math.min(n, M.subsidyYears * 12), pay = pmt(loan, rate, n);
+  let after = 0;
+  if (n > sub) {                                          // после окончания субсидии остаток долга идёт по рыночной ставке
+    const r = rate / 100 / 12, bal = loan * Math.pow(1 + r, sub) - pay * (Math.pow(1 + r, sub) - 1) / r;
+    after = pmt(bal, M.marketRate, n - sub);
+  }
+  return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay), after: Math.round(after)};
+}
+const yearsWord = n => plural(n, 'год', 'года', 'лет');
+function mortgageResult(price) {
+  const x = mortgageCalc(price);
+  const M = CONFIG.mortgage;
+  return `${x.capped ? `<div class="mc-warn">Лимит кредита по семейной ипотеке — ${fmt(x.limit)}. Взнос нужно увеличить до ${fmt(x.down)} (${Math.round(x.down / price * 100)}%).</div>` : ''}
+    <div class="mc-pay"><small>Ежемесячный платёж${x.after ? ` · первые ${M.subsidyYears} лет` : ''}</small><b>${fmt(x.pay)}</b><span>ставка ${x.rate}%${x.half ? ` (взнос от ${M.halfDown}%)` : ''} · ${x.n} ${plural(x.n, 'платёж', 'платежа', 'платежей')}</span></div>
+    ${x.after ? `<div class="mc-line"><span>С ${M.subsidyYears + 1}-го года, по ${M.marketRate}%</span><b>${fmt(x.after)} / мес</b></div>` : ''}
+    <div class="mc-line"><span>Первоначальный взнос</span><b>${fmt(x.down)}</b></div>
+    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>`;
+}
+function mortgageBlock(f) {
+  const M = CONFIG.mortgage;
+  return `<div class="mc num" data-price="${f.fp}">
+    <h2>Семейная ипотека</h2>
+    <div class="mc-base">Расчёт от ${f.steps.length ? 'цены ' + esc(CONFIG.discountWith) : 'цены квартиры'} — ${fmt(f.fp)}</div>
+    <small class="mc-lab">Количество детей</small>
+    <div class="mc-kids">${M.rates.map(([l, r], k) => `<button type="button" class="${k === MC.kids ? 'on' : ''}" data-kids="${k}">${l}<i>${r}%</i></button>`).join('')}</div>
+    <label class="mc-lab" for="mc-down">Первоначальный взнос</label>
+    <div class="mc-range"><input id="mc-down" type="range" min="${M.minDown}" max="${M.maxDown}" step="1" value="${MC.down}" data-mc="down"><b data-out="down">${MC.down}%</b></div>
+    <label class="mc-lab" for="mc-years">Срок кредита</label>
+    <div class="mc-range"><input id="mc-years" type="range" min="${M.minYears}" max="${M.maxYears}" step="1" value="${MC.years}" data-mc="years"><b data-out="years">${MC.years} ${yearsWord(MC.years)}</b></div>
+    <div class="mc-res" aria-live="polite">${mortgageResult(f.fp)}</div>
+    <div class="mc-note">Семейная ипотека — для семей с ребёнком младше 7 лет или ребёнком-инвалидом. Расчёт ориентировочный. Точные цифры уточняйте у менеджеров на проекте.</div>
+  </div>`;
+}
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-kids]'); if (!k) return;
+  MC.kids = +k.dataset.kids; const box = k.closest('.mc');
+  box.querySelectorAll('[data-kids]').forEach(b => b.classList.toggle('on', b === k));
+  box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
+});
+document.addEventListener('input', e => {
+  const key = e.target.dataset?.mc; if (!key) return;
+  MC[key] = +e.target.value; const box = e.target.closest('.mc');
+  box.querySelector(`[data-out=${key}]`).textContent = key === 'down' ? MC.down + '%' : `${MC.years} ${yearsWord(MC.years)}`;
+  box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
+});
+
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
 function installmentBlock(f) {
   const L = installmentPlans(f); if (!L.length) return '';
@@ -910,6 +987,7 @@ function flatModal(f) {
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
       ${installmentBlock(f)}
+      ${mortgageBlock(f)}
       ${managersBlock(p.name)}
       ${termsBlock(p.name)}
       <p class="fine" style="margin:0">Обновлено ${hhmm(DATA.updated)}</p>
