@@ -553,6 +553,21 @@ function mortgageCalc(price) {
   const pay = loan / (annuity(r1, sub) + annuity(r2, n - sub) / Math.pow(1 + r1, sub));
   return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay)};
 }
+// картинка квартиры не загрузилась (обрыв связи, сбой сервера): пробуем ещё трижды, потом пишем об этом словами
+document.addEventListener('error', e => {
+  const im = e.target;
+  if (!(im instanceof HTMLImageElement) || !im.closest('.fc .plan, .fm-plan, .fplan')) return;
+  const n = +(im.dataset.try || 0), src = im.dataset.src || (im.dataset.src = im.getAttribute('src'));
+  if (n < 3) {
+    im.dataset.try = n + 1;
+    setTimeout(() => { im.src = src + (src.includes('?') ? '&' : '?') + 'retry=' + (n + 1); }, [1500, 5000, 15000][n]);
+  } else {
+    const t = document.createElement('span');
+    t.className = 'fine';
+    t.textContent = 'Картинка не загрузилась. Обновите страницу';
+    im.replaceWith(t);
+  }
+}, true);
 // льготная ставка для k-го варианта «количество детей» при текущем взносе: при взносе от halfDown % не выше halfRate
 function kidRate(price, k) {
   const M = CONFIG.mortgage, [, base, limit] = M.rates[k];

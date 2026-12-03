@@ -13,6 +13,7 @@ flats.json не меняется.
 Запуск: python3 lsr/tools/update.py [путь_к_локальному_фиду.xml]
 """
 import collections
+import concurrent.futures
 import datetime as dt
 import hashlib
 import io
@@ -29,6 +30,7 @@ FEED = 'https://xml.jcat.ru/f/cian/cbf6e284/6a54c6ece4761/'
 HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'flats.json')
 PHOTOS = os.path.join(HERE, '..', 'photos')   # облегчённые копии фото ЖК (оригиналы в фиде весят до 20 МБ)
+PLANS = os.path.join(HERE, '..', 'plans')     # копии планировок квартир: сайт не зависит от сервера картинок фида
 PHOTO_MAX = 2000                               # px по длинной стороне
 SIZES = os.path.join(HERE, '..', 'imgsize.json')    # размеры картинок квартир (чтобы не запрашивать каждый раз)
 SCHEME_SIZES = ((1600, 920), (300, 300))            # такого размера в фиде схемы «где квартира в доме»; прочее — реклама и рендеры
@@ -170,6 +172,39 @@ def add_parkside2(f):
     if x.get('flp') and (not f.get('flp') or f['flp'].startswith('parkside2/')):
         f['flp'] = x['flp']
     f['view'] = {'лес': 'на парк', 'улица': 'на улицу'}.get(x['view'], 'на ' + x['view'])
+
+
+def mirror_plan(url):
+    """Путь к копии планировки на сайте (plans/<hash>.png), скачивает при первом обращении.
+    Если не скачалась — оставляет исходную ссылку (попробуем в следующий раз)."""
+    name = hashlib.md5(url.encode()).hexdigest()[:16] + '.png'
+    path = os.path.join(PLANS, name)
+    if os.path.exists(path):
+        return 'plans/' + name
+    try:
+        req = urllib.request.Request(url, headers={'User-Agent': 'prostor-catalog/1.0'})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            raw = r.read()
+        if raw[:8] != b'\x89PNG\r\n\x1a\n' or raw[-8:-4] != b'IEND':    # не картинка или оборвалась
+            return url
+        with open(path + '.tmp', 'wb') as fh:
+            fh.write(raw)
+        os.replace(path + '.tmp', path)
+        return 'plans/' + name
+    except Exception:  # noqa: BLE001
+        return url
+
+
+def mirror_plans(flats):
+    os.makedirs(PLANS, exist_ok=True)
+    need = [f for f in flats if (f.get('img') or '').startswith('https://')]
+    with concurrent.futures.ThreadPoolExecutor(8) as pool:
+        for f, local in zip(need, pool.map(mirror_plan, [f['img'] for f in need])):
+            f['img'] = local
+    used = {f['img'][len('plans/'):] for f in flats if (f.get('img') or '').startswith('plans/')}
+    for name in os.listdir(PLANS):          # планировки проданных квартир убираем
+        if name not in used:
+            os.remove(os.path.join(PLANS, name))
 
 
 def extra_images(o, layout_url):
@@ -347,6 +382,7 @@ def main():
         fix_deadline(f)
         fix_type(f)
         add_parkside2(f)
+    mirror_plans(out)
     for p in projects:
         own = EXTRA_PHOTOS.get(p['name'], [])
         p['photos'] = [u for u in p['photos'] if u not in own] + own
