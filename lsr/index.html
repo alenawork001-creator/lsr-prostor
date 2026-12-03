@@ -553,6 +553,13 @@ function mortgageCalc(price) {
   const pay = loan / (annuity(r1, sub) + annuity(r2, n - sub) / Math.pow(1 + r1, sub));
   return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay)};
 }
+// льготная ставка для k-го варианта «количество детей» при текущем взносе: при взносе от halfDown % не выше halfRate
+function kidRate(price, k) {
+  const M = CONFIG.mortgage, [, base, limit] = M.rates[k];
+  const down = Math.max(Math.round(price * MC.down / 100), price - limit);
+  return down / price >= M.halfDown / 100 ? Math.min(base, M.halfRate) : base;
+}
+const kidBadges = box => box.querySelectorAll('[data-kids] i').forEach((el, k) => el.textContent = kidRate(+box.dataset.price, k) + '%');
 const yearsWord = n => plural(n, 'год', 'года', 'лет');
 function mortgageResult(price) {
   const x = mortgageCalc(price);
@@ -570,7 +577,7 @@ function mortgageBlock(f) {
     <h2>Семейная ипотека</h2>
     <div class="mc-base">Расчёт от ${f.steps.length ? 'цены ' + esc(CONFIG.discountWith) : 'цены квартиры'} — ${fmt(f.fp)}</div>
     <small class="mc-lab">Количество детей</small>
-    <div class="mc-kids">${M.rates.map(([l, r], k) => `<button type="button" class="${k === MC.kids ? 'on' : ''}" data-kids="${k}">${l}<i>${r}%</i></button>`).join('')}</div>
+    <div class="mc-kids">${M.rates.map(([l], k) => `<button type="button" class="${k === MC.kids ? 'on' : ''}" data-kids="${k}">${l}<i>${kidRate(f.fp, k)}%</i></button>`).join('')}</div>
     <label class="mc-lab" for="mc-down">Первоначальный взнос</label>
     <div class="mc-range"><input id="mc-down" type="range" min="${M.minDown}" max="${M.maxDown}" step="1" value="${MC.down}" data-mc="down"><b data-out="down">${MC.down}%</b></div>
     <label class="mc-lab" for="mc-years">Срок кредита</label>
@@ -583,11 +590,13 @@ document.addEventListener('click', e => {
   const k = e.target.closest('[data-kids]'); if (!k) return;
   MC.kids = +k.dataset.kids; const box = k.closest('.mc');
   box.querySelectorAll('[data-kids]').forEach(b => b.classList.toggle('on', b === k));
+  kidBadges(box);
   box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
 });
 document.addEventListener('input', e => {
   const key = e.target.dataset?.mc; if (!key) return;
   MC[key] = +e.target.value; const box = e.target.closest('.mc');
+  kidBadges(box);
   box.querySelector(`[data-out=${key}]`).textContent = key === 'years' ? `${MC.years} ${yearsWord(MC.years)}` : MC[key].toLocaleString('ru-RU') + '%';
   box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
 });
