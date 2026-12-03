@@ -267,6 +267,9 @@ html.noscroll{overflow:hidden}
 .mc-pay{background:var(--blue-soft);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
 .mc-pay small,.mc-pay span{font-size:13px;color:var(--muted)}
 .mc-pay b{font-family:var(--display);font-size:30px;line-height:1.15}
+.mc-pay b em{font-style:normal;font-size:15px;color:var(--muted)}
+.mc-pay.second{background:var(--accent-soft)}
+.mc-after{display:flex;flex-direction:column;gap:8px}
 .mc-line{display:flex;justify-content:space-between;gap:12px;font-size:14px}.mc-line span{color:var(--muted)}.mc-line b{white-space:nowrap}
 .ip-note{background:var(--accent-soft);color:#8a4a0b;border-radius:14px;padding:10px 14px;font-size:14px;font-weight:700}
 @media (max-width:860px){
@@ -455,7 +458,7 @@ const CONFIG = {
   // Москва и МО, договоры с 01.10.2026 (по таблице агентства). rates — [подпись, ставка %, лимит льготного кредита].
   // halfDown: при взносе от 50 % ставка не выше halfRate. Субсидия действует subsidyYears лет, дальше — marketRate %.
   mortgage: {rates: [['1 ребёнок', 12, 12000000], ['2 ребёнка', 10, 15000000], ['3 ребёнка', 8, 18000000], ['4 ребёнка', 6, 18000000], ['5 и более', 4, 18000000]],
-             minDown: 20, maxDown: 90, minYears: 1, maxYears: 30, halfDown: 50, halfRate: 6, subsidyYears: 15, marketRate: 16},
+             minDown: 20, maxDown: 90, minYears: 1, maxYears: 30, halfDown: 50, halfRate: 6, subsidyYears: 15, marketRate: 18},
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000
@@ -539,7 +542,7 @@ function installmentPlans(f) {
     }).filter(Boolean);
 }
 /* ===== Семейная ипотека: аннуитетный платёж от цены квартиры ===== */
-const MC = {kids: 0, down: CONFIG.mortgage.minDown, years: CONFIG.mortgage.maxYears};
+const MC = {kids: 0, down: CONFIG.mortgage.minDown, years: CONFIG.mortgage.maxYears, market: CONFIG.mortgage.marketRate};
 const pmt = (sum, rate, n) => { const r = rate / 100 / 12; return r ? sum * r / (1 - Math.pow(1 + r, -n)) : sum / n; };
 function mortgageCalc(price) {
   const M = CONFIG.mortgage, [, base, limit] = M.rates[MC.kids];
@@ -550,19 +553,26 @@ function mortgageCalc(price) {
   let after = 0;
   if (n > sub) {                                          // после окончания субсидии остаток долга идёт по рыночной ставке
     const r = rate / 100 / 12, bal = loan * Math.pow(1 + r, sub) - pay * (Math.pow(1 + r, sub) - 1) / r;
-    after = pmt(bal, M.marketRate, n - sub);
+    after = pmt(bal, MC.market, n - sub);
   }
-  return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay), after: Math.round(after)};
+  const total = Math.round(pay) * sub + Math.round(after) * (n - sub);
+  return {rate, half, n, sub, down, loan, limit, capped, pay: Math.round(pay), after: Math.round(after), over: total - loan};
 }
 const yearsWord = n => plural(n, 'год', 'года', 'лет');
 function mortgageResult(price) {
   const x = mortgageCalc(price);
   const M = CONFIG.mortgage;
+  const rate = r => r.toLocaleString('ru-RU') + '%';
+  const card = (cls, when, pay, note) => `<div class="mc-pay ${cls}"><small>${when}</small><b>${fmt(pay)}<em> / мес</em></b><span>${note}</span></div>`;
+  const first = `ставка ${rate(x.rate)}${x.half ? ` (взнос от ${M.halfDown}%)` : ''}`;
   return `${x.capped ? `<div class="mc-warn">Лимит кредита по семейной ипотеке — ${fmt(x.limit)}. Взнос нужно увеличить до ${fmt(x.down)} (${Math.round(x.down / price * 100)}%).</div>` : ''}
-    <div class="mc-pay"><small>Ежемесячный платёж${x.after ? ` · первые ${M.subsidyYears} лет` : ''}</small><b>${fmt(x.pay)}</b><span>ставка ${x.rate}%${x.half ? ` (взнос от ${M.halfDown}%)` : ''} · ${x.n} ${plural(x.n, 'платёж', 'платежа', 'платежей')}</span></div>
-    ${x.after ? `<div class="mc-line"><span>С ${M.subsidyYears + 1}-го года, по ${M.marketRate}%</span><b>${fmt(x.after)} / мес</b></div>` : ''}
+    ${x.after
+      ? card('', `1–${M.subsidyYears}-й год · льготная ставка`, x.pay, `${first} · ${x.sub} платежей`) +
+        card('second', `${M.subsidyYears + 1}${MC.years > M.subsidyYears + 1 ? '–' + MC.years : ''}-й год · после льготного периода`, x.after, `ставка ${rate(MC.market)} · ${x.n - x.sub} платежей`)
+      : card('', `Весь срок по льготной ставке`, x.pay, `${first} · ${x.n} ${plural(x.n, 'платёж', 'платежа', 'платежей')}`)}
     <div class="mc-line"><span>Первоначальный взнос</span><b>${fmt(x.down)}</b></div>
-    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>`;
+    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>
+    <div class="mc-line"><span>Переплата за ${MC.years} ${yearsWord(MC.years)}</span><b>${fmt(x.over)}</b></div>`;
 }
 function mortgageBlock(f) {
   const M = CONFIG.mortgage;
@@ -575,6 +585,10 @@ function mortgageBlock(f) {
     <div class="mc-range"><input id="mc-down" type="range" min="${M.minDown}" max="${M.maxDown}" step="1" value="${MC.down}" data-mc="down"><b data-out="down">${MC.down}%</b></div>
     <label class="mc-lab" for="mc-years">Срок кредита</label>
     <div class="mc-range"><input id="mc-years" type="range" min="${M.minYears}" max="${M.maxYears}" step="1" value="${MC.years}" data-mc="years"><b data-out="years">${MC.years} ${yearsWord(MC.years)}</b></div>
+    <div class="mc-after" ${MC.years > M.subsidyYears ? '' : 'hidden'}>
+      <label class="mc-lab" for="mc-market">Ставка после ${M.subsidyYears} лет</label>
+      <div class="mc-range"><input id="mc-market" type="range" min="12" max="25" step="0.5" value="${MC.market}" data-mc="market"><b data-out="market">${MC.market.toLocaleString('ru-RU')}%</b></div>
+    </div>
     <div class="mc-res" aria-live="polite">${mortgageResult(f.fp)}</div>
     <div class="mc-note">Семейная ипотека — для семей с ребёнком младше 7 лет или ребёнком-инвалидом. Расчёт ориентировочный. Точные цифры уточняйте у менеджеров на проекте.</div>
   </div>`;
@@ -588,7 +602,8 @@ document.addEventListener('click', e => {
 document.addEventListener('input', e => {
   const key = e.target.dataset?.mc; if (!key) return;
   MC[key] = +e.target.value; const box = e.target.closest('.mc');
-  box.querySelector(`[data-out=${key}]`).textContent = key === 'down' ? MC.down + '%' : `${MC.years} ${yearsWord(MC.years)}`;
+  box.querySelector(`[data-out=${key}]`).textContent = key === 'years' ? `${MC.years} ${yearsWord(MC.years)}` : MC[key].toLocaleString('ru-RU') + '%';
+  box.querySelector('.mc-after').hidden = MC.years <= CONFIG.mortgage.subsidyYears;
   box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
 });
 
