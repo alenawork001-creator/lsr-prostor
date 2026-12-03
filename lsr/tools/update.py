@@ -143,6 +143,20 @@ def fix_type(f):
         f['eu'] = 1 if (f['a'] or 0) >= 88 else 0
 
 
+# Чужие планировки в фиде: на картинке другая квартира (проверено 03.12.2026 по подписи площади). Такую картинку не показываем.
+# Как только ЛСР заменит картинку (ссылка станет другой), планировка появится сама.
+BAD_PLANS = {
+    '6435463': 'https://stat.jcat.ru/files/orders/2025-06/04/65b62ff6027954be098e85deea864369.png',   # Обручева 30, № 874: квартира 35,7 м², на картинке 2е 53,9 м²
+    '6435396': 'https://stat.jcat.ru/files/orders/2026-03/02/e97a294ab0d9a2a11c3b17f150b8d217.png',   # Обручева 30, № 728: квартира 86,8 м², на картинке 2е 62,7 м²
+}
+
+
+def drop_bad_plan(f):
+    url = BAD_PLANS.get(f['id'])
+    if url and f.get('img') in (url, 'plans/' + hashlib.md5(url.encode()).hexdigest()[:16] + '.png'):
+        f['img'] = None
+
+
 # Фото ЖК, добавленные агентством вручную (лежат в lsr/photos-extra/), показываются после фото из фида
 EXTRA_PHOTOS = {'Парксайд': ['photos-extra/parkside-1.jpg', 'photos-extra/parkside-2.jpg']}
 
@@ -382,6 +396,7 @@ def main():
         fix_deadline(f)
         fix_type(f)
         add_parkside2(f)
+        drop_bad_plan(f)
     mirror_plans(out)
     for p in projects:
         own = EXTRA_PHOTOS.get(p['name'], [])

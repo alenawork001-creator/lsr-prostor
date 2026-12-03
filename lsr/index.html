@@ -991,7 +991,7 @@ function flatModal(f) {
         ${f.steps.length && !f.bk ? `<span class="fm-promo"><small>${esc(CONFIG.discountName.toLowerCase())}</small>${discLabel(f).replace(' и −', ' и −')}</span>` : ''}
         ${f.bk ? '<span class="fm-promo bk"><small>статус</small>Бронь</span>' : ''}
       </div>
-      ${views.length > 1 ? `<div class="fm-views">${views.map(([k, l, u], i) => `<button class="${i ? '' : 'on'}" data-view="${esc(u)}">${l}</button>`).join('')}</div>` : ''}
+      ${views.length > 1 || (views.length && !f.img) ? `<div class="fm-views">${views.map(([k, l, u], i) => `<button class="${i || !f.img ? '' : 'on'}" data-view="${esc(u)}">${l}</button>`).join('')}</div>` : ''}
       <div class="fm-img">${f.img ? `<a href="${esc(f.img)}" class="zoom"><img src="${esc(f.img)}" alt="Планировка квартиры"></a>` : '<span class="fine">Планировка по запросу</span>'}</div>
       ${f.img ? `<a href="${esc(f.img)}" class="zoom fm-full"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>Открыть планировку крупнее</a>` : ''}
     </div>
@@ -1117,7 +1117,7 @@ document.addEventListener('click', e => {
     const box = v.closest('.fm-plan');
     box.querySelectorAll('[data-view]').forEach(b => b.classList.toggle('on', b === v));
     box.querySelectorAll('a.zoom').forEach(a => a.href = v.dataset.view);
-    box.querySelector('.fm-img img').src = v.dataset.view;
+    box.querySelector('.fm-img').innerHTML = `<a href="${esc(v.dataset.view)}" class="zoom"><img src="${esc(v.dataset.view)}" alt="${esc(v.textContent)}"></a>`;
     return;
   }
   if (e.target.closest('[data-close]') || e.target.id === 'fm') return requestClose();
