@@ -263,6 +263,9 @@ html.noscroll{overflow:hidden}
 .mc-range input{flex:1;min-width:0;accent-color:var(--accent)}
 .mc-range b{min-width:64px;text-align:right;white-space:nowrap}
 .mc-res{display:flex;flex-direction:column;gap:10px}
+.mc-kids .tr-pv{padding:8px 20px;font-weight:700}
+.tr-card{background:var(--blue-soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
+.tr-card span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted)}.tr-card span b{color:var(--ink,inherit);white-space:nowrap}
 .mc-warn,.mc-note{background:var(--accent-soft);border-radius:14px;padding:11px 14px;font-size:13px}
 .mc-pay{background:var(--blue-soft);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
 .mc-pay small,.mc-pay span{font-size:13px;color:var(--muted)}
@@ -474,6 +477,11 @@ const CONFIG = {
   // halfDown: при взносе от 50 % ставка не выше halfRate. Субсидия действует subsidyYears лет, дальше — marketRate %.
   mortgage: {rates: [['1 ребёнок', 12, 12000000], ['2 ребёнка', 10, 15000000], ['3 ребёнка', 8, 18000000], ['4 ребёнка', 6, 18000000], ['5 и более', 4, 18000000]],
              minDown: 20, maxDown: 90, minYears: 1, maxYears: 30, halfDown: 50, halfRate: 6, subsidyYears: 15, marketRate: 18},
+  // Траншевая ипотека на 2 года (по калькулятору агентства для Парксайда): только корпуса house, расчёт от цены квартиры из фида.
+  // Кредит выдаётся частями, платёж считается от выданной суммы (аннуитет, rate % годовых на years лет).
+  // plans: pv — первоначальный взнос, %; y1, y2 — сколько выдаёт банк в 1-й и 2-й год: доля от цены (share) или сумма (sum).
+  tranche: {house: 'Парксайд, очередь 2', rate: 18, years: 30,
+            plans: [{pv: 30, y1: {sum: 100000}, y2: {share: .2}}, {pv: 20, y1: {share: .1}, y2: {share: .2}}]},
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000
@@ -632,6 +640,44 @@ document.addEventListener('input', e => {
   kidBadges(box);
   box.querySelector(`[data-out=${key}]`).textContent = key === 'years' ? `${MC.years} ${yearsWord(MC.years)}` : MC[key].toLocaleString('ru-RU') + '%';
   box.querySelector('.mc-res').innerHTML = mortgageResult(+box.dataset.price);
+});
+
+/* ===== Траншевая ипотека (CONFIG.tranche) ===== */
+const hasTranche = f => f.h.startsWith(CONFIG.tranche.house);
+let trSel = 0;                                                   // выбранный взнос: номер в CONFIG.tranche.plans
+function trancheCalc(price, i) {
+  const T = CONFIG.tranche, P = T.plans[i], given = y => y.sum ?? price * y.share;
+  const g1 = given(P.y1), g2 = given(P.y2), pay = sum => Math.round(pmt(sum, T.rate, T.years * 12));
+  const down = Math.round(price * P.pv / 100);
+  return {P, down, loan: price - down, g1, g2, pay1: pay(g1), pay2: pay(g1 + g2)};
+}
+function trancheResult(price) {
+  const x = trancheCalc(price, trSel);
+  const year = (n, pay, text) => `<div class="mc-pay"><small>${n}-й год — платёж в месяц</small><b>${fmt(pay)}</b><span>${text}</span></div>`;
+  return `<div class="mc-line"><span>Первоначальный взнос ${x.P.pv}%</span><b>${fmt(x.down)}</b></div>
+    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>
+    ${year(1, x.pay1, x.P.y1.sum ? `банк выдаёт ${fmt(x.g1)}` : `банк выдаёт ${x.P.y1.share * 100}% стоимости — ${fmt(x.g1)}`)}
+    ${year(2, x.pay2, `банк выдаёт ещё ${x.P.y2.share * 100}% — ${fmt(x.g2)}`)}`;
+}
+function trancheBlock(f) {
+  if (!hasTranche(f)) return '';
+  const T = CONFIG.tranche;
+  return `<div class="mc tr num" data-price="${f.fp}">
+    <h2>Траншевая ипотека на 2 года</h2>
+    <div class="mc-base">Расчёт от цены квартиры — ${fmt(f.fp)}. Без удорожания.</div>
+    <small class="mc-lab">Первоначальный взнос</small>
+    <div class="mc-kids">${T.plans.map((p, i) => `<button type="button" class="tr-pv ${i === trSel ? 'on' : ''}" data-trpv="${i}">${p.pv}%</button>`).join('')}</div>
+    <div class="mc-res" aria-live="polite">${trancheResult(f.fp)}</div>
+    <div class="mc-note">Расчёт ориентировочный: аннуитетный платёж, ставка ${T.rate}% годовых, срок ${T.years} лет. Точные цифры уточняйте у менеджеров на проекте.</div>
+  </div>`;
+}
+// короткая строка на карточке квартиры
+const trancheCard = f => !hasTranche(f) || f.bk ? '' : `<div class="tr-card"><b>Транш, 1-й год</b>${CONFIG.tranche.plans.map((p, i) => `<span>ПВ ${p.pv}% <b>${fmt(trancheCalc(f.fp, i).pay1)}/мес</b></span>`).join('')}</div>`;
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-trpv]'); if (!k) return;
+  trSel = +k.dataset.trpv; const box = k.closest('.mc');
+  box.querySelectorAll('[data-trpv]').forEach(b => b.classList.toggle('on', b === k));
+  box.querySelector('.mc-res').innerHTML = trancheResult(+box.dataset.price);
 });
 
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
@@ -968,6 +1014,7 @@ function fcard(f, multi) {
     ${multi ? `<div class="jk">${esc(PRJ[f.p]?.name || '')}</div>` : ''}<div class="t">${rooms(f)}, ${area(f.a)}</div>
     <div class="m">${esc(f.h)}${f.s ? ', секц. ' + esc(f.s) : ''} · этаж ${f.fl}${f.ff ? ' из ' + f.ff : ''}</div>
     <div class="m">${esc(f.dec)} · ${f.dk && f.dk < NOWQ ? 'дом сдан' : 'сдача ' + esc(f.d)}</div>
+    ${trancheCard(f)}
     <div class="prbox">
     ${f.steps.length ? `<div class="old num"><s>${fmt(f.pr)}</s><span class="save">выгода ${fmt(f.pr - f.fp)}</span></div>` : ''}
     <div class="pr num">${fmt(f.fp)}<small>${fmt(f.fp / f.a)}/м²</small></div>
@@ -1029,6 +1076,7 @@ function flatModal(f) {
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
       ${installmentBlock(f)}
+      ${trancheBlock(f)}
       ${mortgageBlock(f)}
       ${managersBlock(p.name)}
       ${termsBlock(p.name)}
