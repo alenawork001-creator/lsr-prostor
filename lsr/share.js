@@ -549,7 +549,7 @@ async function makeStory(f, vi = 0) {
     y += 128;
   }
   shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
-  text(c, old ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
+  text(c, old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
   if (cond) text(c, cond, cx, y + 244, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80});
   y += priceH + 34;
