@@ -263,6 +263,9 @@ html.noscroll{overflow:hidden}
 .mc-range input{flex:1;min-width:0;accent-color:var(--accent)}
 .mc-range b{min-width:64px;text-align:right;white-space:nowrap}
 .mc-res{display:flex;flex-direction:column;gap:10px}
+.fm-dev{display:flex;flex-direction:column;gap:6px}
+.fm-dev .btn{justify-content:center;text-align:center;white-space:normal;text-decoration:none}
+.fm-dev small{color:var(--muted);font-size:13px;text-align:center}
 .mc-kids .tr-pv{padding:8px 20px;font-weight:700}
 .tr-card{background:var(--blue-soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
 .tr-card span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted)}.tr-card span b{color:var(--ink,inherit);white-space:nowrap}
@@ -482,6 +485,13 @@ const CONFIG = {
   // plans: pv — первоначальный взнос, %; y1, y2 — сколько выдаёт банк в 1-й и 2-й год: доля от цены (share) или сумма (sum).
   tranche: {house: 'Парксайд, очередь 2', rate: 18, years: 30,
             plans: [{pv: 30, y1: {sum: 100000}, y2: {share: .2}}, {pv: 20, y1: {share: .1}, y2: {share: .2}}]},
+  // Каталог квартир дома на сайте застройщика. Ссылки на конкретную квартиру в фиде ЛСР нет,
+  // поэтому открываем каталог дома: первое совпадение «ЖК + часть названия корпуса».
+  developerCatalog: {base: 'https://www.lsr.ru/msk/kvartiry-v-novostroikah/', list: [
+    ['ЗИЛАРТ', 'ГРАНД', 'zilart-grand'], ['ЗИЛАРТ', 'МАРК', 'mark'], ['ЗИЛАРТ', 'СПАРК', 'zilart-spark'], ['ЗИЛАРТ', '', 'zilart'],
+    ['Лучи', '', 'luchi'], ['Обручева 30', '', 'obruchev'], ['Парксайд', '', 'parkside'], ['ВЕЙВ', '', 'wave'],
+    ['Дмитровское небо', '', 'dmitrovskoe-nebo']
+  ]},
   metrikaId: 114837200,   // Яндекс Метрика: цели «pdf» и «story» — сколько раз сделали PDF и сторис
   commission: null,      // скидка/комиссия агента в %, например 3  → покажем «цену со скидкой агента»
   bookingFee: null,      // стоимость брони, ₽, например 30000
@@ -679,6 +689,15 @@ document.addEventListener('click', e => {
   box.querySelectorAll('[data-trpv]').forEach(b => b.classList.toggle('on', b === k));
   box.querySelector('.mc-res').innerHTML = trancheResult(+box.dataset.price);
 });
+
+// кнопка «на сайте застройщика» в окне квартиры
+function developerLink(f) {
+  const D = CONFIG.developerCatalog, row = D.list.find(([jk, house]) => PRJ[f.p].name === jk && f.h.includes(house));
+  if (!row) return '';
+  const find = [f.no ? `№ ${f.no}` : '', f.s ? `секция ${f.s}` : '', `этаж ${f.fl}`, area(f.a)].filter(Boolean).join(', ');
+  return `<div class="fm-dev"><a class="btn btn-soft" href="${D.base}${row[2]}/" target="_blank" rel="noopener">Квартиры этого дома на сайте застройщика ↗</a>
+    <small>На сайте ЛСР найдите квартиру: ${esc(find)}</small></div>`;
+}
 
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
 function installmentBlock(f) {
@@ -1075,6 +1094,7 @@ function flatModal(f) {
         <button class="a-story" data-story="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Сторис 9:16</span></button>
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
+      ${developerLink(f)}
       ${installmentBlock(f)}
       ${trancheBlock(f)}
       ${mortgageBlock(f)}
