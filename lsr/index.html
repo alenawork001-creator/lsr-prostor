@@ -263,9 +263,6 @@ html.noscroll{overflow:hidden}
 .mc-range input{flex:1;min-width:0;accent-color:var(--accent)}
 .mc-range b{min-width:64px;text-align:right;white-space:nowrap}
 .mc-res{display:flex;flex-direction:column;gap:10px}
-.fm-dev{display:flex;flex-direction:column;gap:6px}
-.fm-dev .btn{justify-content:center;text-align:center;white-space:normal;text-decoration:none}
-.fm-dev small{color:var(--muted);font-size:13px;text-align:center}
 .mc-kids .tr-pv{padding:8px 20px;font-weight:700}
 .tr-card{background:var(--blue-soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
 .tr-card span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted)}.tr-card span b{color:var(--ink,inherit);white-space:nowrap}
@@ -697,16 +694,6 @@ document.addEventListener('click', e => {
   box.querySelectorAll('[data-trpv]').forEach(b => b.classList.toggle('on', b === k));
   box.querySelector('.mc-res').innerHTML = trancheResult(+box.dataset.price);
 });
-
-// кнопка «на сайте застройщика» в окне квартиры
-function developerLink(f) {
-  const D = CONFIG.developerCatalog, row = D.list.find(([jk, house]) => PRJ[f.p].name === jk && f.h.includes(house));
-  const exact = CONFIG.developerFlats[f.id], path = exact || (row && row[2]);
-  if (!path) return '';
-  const find = [f.no ? `№ ${f.no}` : '', f.s ? `секция ${f.s}` : '', `этаж ${f.fl}`, area(f.a)].filter(Boolean).join(', ');
-  return `<div class="fm-dev"><a class="btn btn-soft" href="${D.base}${path}/" target="_blank" rel="noopener">Квартира на сайте застройщика ↗</a>
-    ${exact ? '' : `<small>Прямой ссылки на эту квартиру пока нет: откроется каталог дома. Найдите ${esc(find)}</small>`}</div>`;
-}
 
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
 function installmentBlock(f) {
