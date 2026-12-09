@@ -1103,7 +1103,6 @@ function flatModal(f) {
         <button class="a-story" data-story="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Сторис 9:16</span></button>
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
-      ${developerLink(f)}
       ${installmentBlock(f)}
       ${trancheBlock(f)}
       ${mortgageBlock(f)}
