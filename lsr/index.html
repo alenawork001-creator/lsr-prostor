@@ -511,7 +511,7 @@ const CONFIG = {
   // Как называется скидка везде: на карточках, в окне квартиры, в PDF и сторис
   discountName: 'Агентская скидка', discountWith: 'с агентской скидкой',
   discounts: [
-    {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', steps: [5]},  // ЗИЛАРТ ГРАНД (Дом 18): только −5%
+    {project: 'ЗИЛАРТ', house: 'ГРАНД (Дом 18)', steps: [5], noBase: true},  // ЗИЛАРТ ГРАНД (Дом 18): только −5% от спецпредложения, базовую цену не показываем
     {project: 'ЗИЛАРТ', house: 'МАРК (дом 33)', steps: [5]},  // ЗИЛАРТ МАРК (дом 33): −5% от цены сайта
     {project: 'ВЕЙВ', steps: [5]},   // ЖК ВЕЙВ, все корпуса: −5% от цены сайта
     {project: 'Обручева 30', steps: [5]}   // ЖК Обручева 30, все корпуса: −5% от цены сайта
@@ -551,6 +551,7 @@ function applyDiscounts(f, pname) {
   f.steps = []; let x = f.pr;
   if (rule) for (const pct of rule.steps) { const next = Math.round(x * (1 - pct / 100)); f.steps.push({pct, from: x, cut: x - next, to: next, label: CONFIG.discountName}); x = next; }
   f.fp = x;
+  if (rule?.noBase) f.mp = null;   // без «базовой цены» и выгоды от неё — только агентская скидка
 }
 const monthWord = n => plural(n, 'месяц', 'месяца', 'месяцев');
 const MON = ['январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'];
