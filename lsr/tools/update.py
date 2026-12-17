@@ -43,6 +43,10 @@ DECOR = {'without': 'Без отделки', 'preFine': 'Предчистова�
          'fineWithFurniture': 'Отделка с мебелью'}
 
 
+def log(msg):
+    print(f'[{dt.datetime.now(MSK):%H:%M:%S}] {msg}', flush=True)
+
+
 def download():
     last = None
     for i in range(3):
@@ -344,8 +348,11 @@ def main():
         with open(sys.argv[1], 'rb') as fh:
             raw, modified = fh.read(), None
     else:
+        log('Скачиваю фид')
         raw, modified = download()
+    log(f'Фид получен: {len(raw)} байт')
     fresh, projects = parse(raw)
+    log(f'Разобрано квартир: {len(fresh)}')
     save_sizes()
     if not fresh:
         sys.exit('Фид пустой — файл не меняю')
@@ -397,7 +404,9 @@ def main():
         fix_type(f)
         add_parkside2(f)
         drop_bad_plan(f)
+    log('Копирую планировки')
     mirror_plans(out)
+    log('Планировки готовы')
     for p in projects:
         own = EXTRA_PHOTOS.get(p['name'], [])
         p['photos'] = [u for u in p['photos'] if u not in own] + own
