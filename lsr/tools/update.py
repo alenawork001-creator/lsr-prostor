@@ -100,6 +100,18 @@ def png_size(url):
         return None
 
 
+def warm_sizes(raw):
+    """Заранее узнаёт размеры всех новых PNG из фида параллельно (по одной картинке за раз это занимает минуты)."""
+    png_size('http://x/')                                   # загрузить imgsize.json в память
+    urls = {https(u) for u in re.findall(r'<FullUrl>([^<]+\.png)</FullUrl>', raw.decode('utf-8', 'ignore'), re.I)
+            if '/files/orders/' in u}
+    todo = [u for u in urls if u not in _sizes]
+    log(f'Картинок в фиде: {len(urls)}, размеры неизвестны у {len(todo)}')
+    if todo:
+        with concurrent.futures.ThreadPoolExecutor(16) as pool:
+            list(pool.map(png_size, todo))
+
+
 def save_sizes():
     if _sizes_new:
         tmp = SIZES + '.tmp'
@@ -351,6 +363,7 @@ def main():
         log('Скачиваю фид')
         raw, modified = download()
     log(f'Фид получен: {len(raw)} байт')
+    warm_sizes(raw)
     fresh, projects = parse(raw)
     log(f'Разобрано квартир: {len(fresh)}')
     save_sizes()
