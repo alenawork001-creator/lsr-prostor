@@ -640,9 +640,9 @@ function calcStoryData(f, kind) {
       return {title: 'Квартира под аренду', oneLine: true, label: 'Первоначальный взнос от', big: fmt(p.now), sub: '',
               perk: 'Потенциальная аренда ' + rent.rent, walk: rent.walk};
     return p.monthly
-      ? {title: `Взнос ${fmt(p.now)}, затем ${fmt(p.monthly)} в месяц!`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
+      ? {title: `Первоначальный взнос от ${fmt(p.now)}`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
          sub: `далее ${fmt(p.monthly)}/мес · остаток ${fmt(p.rest)} в ${p.n}-й месяц`, perk: 'Цена ' + fmt(p.price)}
-      : {title: `Рассрочка без удорожания: взнос ${fmt(p.now)}!`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
+      : {title: `Первоначальный взнос от ${fmt(p.now)}`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
          sub: `остаток ${fmt(p.rest)} через ${p.n} ${monthWord(p.n)} · без удорожания`, perk: 'Цена ' + fmt(p.price)};
   }
   if (kind === 'tr') {
