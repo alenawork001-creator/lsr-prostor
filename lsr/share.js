@@ -514,7 +514,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
 
   // планировка
   const old = calc ? null : f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perkText = calc ? calc.perk || 'Цена ' + fmt(f.fp) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
+  const perkText = calc ? (calc.lines ? '' : calc.perk || 'Цена ' + fmt(f.fp)) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
   let perk = fitLines(c, perkText, 760, 84, 900);
   if (variant?.rooms?.[1] === 0 && perkText) {          // у студий и нижняя плашка — в одну строку
     let size = 84; for (; size > 36; size -= 2) { font(c, size, 900); if (c.measureText(perkText).width <= 740) break; }
@@ -523,7 +523,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
   // строки под ценой: условие скидки (если есть) и потенциальная аренда — обе, если нужны обе
   const condLines = calc ? (calc.sub ? [calc.sub] : []) : [lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '', rentLine(f)].filter(Boolean);
-  const priceH = [230, 272, 318][condLines.length];
+  const priceH = calc?.lines ? 70 + calc.lines.length * 78 : [230, 272, 318][condLines.length];
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
   softCard(c, cx - pw / 2, y, pw, ph, 48);
@@ -561,9 +561,12 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
     y += 128;
   }
   shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
+  if (calc?.lines) calc.lines.forEach((l, i) => text(c, l, cx, y + 88 + i * 78, {size: 52, weight: 900, color: i === 2 ? ST.blue : ST.ink, align: 'center', max: bw - 70}));
+  else {
   text(c, calc ? calc.label : old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, calc ? calc.big : fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
   condLines.forEach((l, i) => text(c, l, cx, y + 244 + i * 46, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80}));
+  }
   y += priceH + 34;
 
   // второе преимущество
@@ -639,11 +642,11 @@ function calcStoryData(f, kind) {
     if (rent)                                 // квартира под аренду: только взнос, доход от аренды и метро
       return {title: 'Квартира под аренду', oneLine: true, label: 'Первоначальный взнос от', big: fmt(p.now), sub: '',
               perk: 'Потенциальная аренда ' + rent.rent, walk: rent.walk};
-    return p.monthly
-      ? {title: `Первоначальный взнос от ${fmt(p.now)}`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
-         sub: `далее ${fmt(p.monthly)}/мес · остаток ${fmt(p.rest)} в ${p.n}-й месяц`, perk: 'Цена ' + fmt(p.price)}
-      : {title: `Первоначальный взнос от ${fmt(p.now)}`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
-         sub: `остаток ${fmt(p.rest)} через ${p.n} ${monthWord(p.n)} · без удорожания`, perk: 'Цена ' + fmt(p.price)};
+    // рассрочка: заголовок — взнос, внизу три строки без цены и остатка
+    const y = Math.floor(f.dk / 10), now = new Date().getFullYear();
+    const done = f.dk && f.dk < NOWQ ? 'Дом сдан' : y === now ? 'Сдача дома в этом году' : y === now + 1 ? 'Сдача дома в следующем году' : `Сдача дома в ${y || f.d} году`;
+    return {title: `Первоначальный взнос от ${fmt(p.now)}`,
+            lines: ['Квартира на набережной', done, p.monthly ? `Ежемесячный платёж от ${fmt(p.monthly)}` : 'Рассрочка без удорожания']};
   }
   if (kind === 'tr') {
     const T = CONFIG.tranche, x = trancheCalc(f.fp, trSel);
