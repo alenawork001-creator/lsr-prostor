@@ -321,7 +321,8 @@ function rentType(f) {
   return '3к';
 }
 function rentLine(f) {
-  const R = CONFIG.rentStats, v = R && PRJ[f.p]?.name === R.project ? R.price[rentType(f)] : 0;
+  const R = CONFIG.rentStats?.[PRJ[f.p]?.name]; if (!R) return '';
+  const v = R.price[rentType(f)] || Math.round(R.perM2 * f.a);
   return v ? `Потенциальная аренда ~${Math.round(v / 1000)} тыс. ₽ в месяц` : '';
 }
 // главное преимущество — заголовок над планировкой
