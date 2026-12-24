@@ -655,22 +655,12 @@ function calcStoryData(f, kind) {
           sub: `ставка ${x.rate}% · взнос ${Math.round(x.down / f.fp * 100)}% · ${MC.years} ${yearsWord(MC.years)}`};
 }
 document.addEventListener('click', async e => {
-  const cb = e.target.closest('[data-calcstory]');
-  if (cb) {
-    e.preventDefault();
-    const f = BY[cb.closest('[data-fid]')?.dataset.fid]; if (!f || cb.disabled) return;
-    const label = cb.innerHTML; cb.disabled = true; cb.firstElementChild.textContent = 'Рисую сторис…';
-    try { await makeStory(f, 0, calcStoryData(f, cb.dataset.calcstory)); countGoal('story', f); }
-    catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
-    finally { cb.disabled = false; cb.innerHTML = label; }
-    return;
-  }
   const b = e.target.closest('[data-pdf],[data-story]'); if (!b) return;
   e.preventDefault();
   const f = BY[b.dataset.pdf || b.dataset.story]; if (!f || b.disabled) return;
   const label = b.innerHTML; b.disabled = true; b.classList.add('busy');
   b.querySelector('span').textContent = b.dataset.pdf ? 'Готовлю PDF…' : 'Рисую сторис…';
-  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f)); countGoal(b.dataset.pdf ? 'pdf' : 'story', f); }
+  try { await (b.dataset.pdf ? makePdf(f) : makeStory(f, 0, calcPick?.id === f.id ? calcStoryData(f, calcPick.kind) : null)); countGoal(b.dataset.pdf ? 'pdf' : 'story', f); }
   catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
   finally { b.disabled = false; b.classList.remove('busy'); b.innerHTML = label; }
 });

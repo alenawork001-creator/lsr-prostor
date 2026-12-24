@@ -266,8 +266,6 @@ html.noscroll{overflow:hidden}
 .mc-kids .tr-pv{padding:8px 20px;font-weight:700}
 .tr-card{background:var(--blue-soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
 .tr-card span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted)}.tr-card span b{color:var(--ink,inherit);white-space:nowrap}
-.card.inst .mc-story{margin-top:14px;width:100%}
-.mc-story{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:13px 14px;background:var(--accent-soft);color:#8a4a0b;font:inherit;font-weight:800;cursor:pointer}.mc-story:disabled{opacity:.6;cursor:wait}
 .mc-warn,.mc-note{background:var(--accent-soft);border-radius:14px;padding:11px 14px;font-size:13px}
 .mc-pay{background:var(--blue-soft);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
 .mc-pay small,.mc-pay span{font-size:13px;color:var(--muted)}
@@ -411,7 +409,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=47" defer></script>
+<script src="share.js?v=48" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -644,8 +642,7 @@ function mortgageResult(price) {
   return `${x.capped ? `<div class="mc-warn">Лимит кредита по семейной ипотеке — ${fmt(x.limit)}. Взнос нужно увеличить до ${fmt(x.down)} (${Math.round(x.down / price * 100)}%).</div>` : ''}
     <div class="mc-pay"><small>Ежемесячный платёж</small><b>${fmt(x.pay)}</b><span>${rates}${x.half ? ` (взнос от ${M.halfDown}%)` : ''} · ${x.n} ${plural(x.n, 'платёж', 'платежа', 'платежей')}</span></div>
     <div class="mc-line"><span>Первоначальный взнос</span><b>${fmt(x.down)}</b></div>
-    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>
-    <button type="button" class="mc-story" data-calcstory="mort"><span>Сторис с этим расчётом</span></button>`;
+    <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>`;
 }
 function mortgageBlock(f) {
   const M = CONFIG.mortgage;
@@ -692,8 +689,7 @@ function trancheResult(price) {
   return `<div class="mc-line"><span>Первоначальный взнос ${x.P.pv}%</span><b>${fmt(x.down)}</b></div>
     <div class="mc-line"><span>Сумма кредита</span><b>${fmt(x.loan)}</b></div>
     ${year(1, x.pay1, x.P.y1.sum ? `банк выдаёт ${fmt(x.g1)}` : `банк выдаёт ${x.P.y1.share * 100}% стоимости — ${fmt(x.g1)}`)}
-    ${year(2, x.pay2, `банк выдаёт ещё ${x.P.y2.share * 100}% — ${fmt(x.g2)}`)}
-    <button type="button" class="mc-story" data-calcstory="tr"><span>Сторис с этим расчётом</span></button>`;
+    ${year(2, x.pay2, `банк выдаёт ещё ${x.P.y2.share * 100}% — ${fmt(x.g2)}`)}`;
 }
 function trancheBlock(f) {
   if (!hasTranche(f)) return '';
@@ -716,6 +712,21 @@ document.addEventListener('click', e => {
   box.querySelector('.mc-res').innerHTML = trancheResult(+box.dataset.price);
 });
 
+/* Какой расчёт выбран в окне квартиры: от него зависит, что выгрузит единственная кнопка «Сторис 9:16» */
+let calcPick = null;                                             // {id, kind: 'inst' | 'tr' | 'mort'}
+function calcPickLabel(f) {
+  if (!calcPick || calcPick.id !== f.id) return '';
+  if (calcPick.kind === 'tr') return `транш, взнос ${CONFIG.tranche.plans[trSel].pv}%`;
+  if (calcPick.kind === 'mort') return 'семейная ипотека';
+  const L = installmentPlans(f), p = L[ipSel.id === f.id && ipSel.i < L.length ? ipSel.i : 0];
+  return p ? `рассрочка, взнос ${p.first}%` : '';
+}
+const storyBtnText = f => 'Сторис 9:16' + (calcPickLabel(f) ? ` · ${calcPickLabel(f)}` : '');
+['click', 'input'].forEach(ev => document.addEventListener(ev, e => {      // что трогаем в окне квартиры — то и попадёт в сторис
+  const box = e.target.closest?.('.card.inst, .mc.tr, .mc'); if (!box || !modalFlat) return;
+  calcPick = {id: modalFlat, kind: box.classList.contains('inst') ? 'inst' : box.classList.contains('tr') ? 'tr' : 'mort'};
+  setTimeout(() => { const b = document.querySelector('.a-story span'); if (b && BY[modalFlat]) b.textContent = storyBtnText(BY[modalFlat]); }, 0);
+}, true));
 let ipSel = {id: null, i: 0};                                    // выбранная программа в открытом окне
 function installmentBlock(f) {
   const L = installmentPlans(f); if (!L.length) return '';
@@ -735,7 +746,6 @@ function installmentBlock(f) {
     </div>
     ${p.disc ? `<div class="ip-note">В этой рассрочке скидка ${p.disc}% от спецпредложения ${fmt(f.pr)}: −${fmt(p.discCut)}.${f.steps.length ? ` Скидка ${f.steps[0].pct}% здесь не действует.` : ''}</div>` : ''}
     ${p.extra ? `<div class="ip-note">Суммируется со скидкой до ${p.extra}%: ещё до −${fmt(p.extraCut)}.</div>` : ''}
-    <button type="button" class="mc-story" data-calcstory="inst"><span>Сторис с этой рассрочкой</span></button>
   </div>`;
 }
 // не растягиваем планировку больше её настоящего размера — иначе она расплывается
@@ -1109,7 +1119,7 @@ function flatModal(f) {
       </div>
       <div class="fm-actions">
         <button class="a-pdf" data-pdf="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg><span>Скачать PDF</span></button>
-        <button class="a-story" data-story="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>Сторис 9:16</span></button>
+        <button class="a-story" data-story="${f.id}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M10.5 18.5h3"/></svg><span>${storyBtnText(f)}</span></button>
       </div>
       ${ap ? `<div class="fm-agent num"><span>Цена со скидкой агента ${CONFIG.commission}%<small>−${fmt(f.fp - ap)}</small></span><b>${fmt(ap)}</b></div>` : ''}
       ${installmentBlock(f)}
