@@ -312,6 +312,18 @@ const byRooms = f => { const l = CONFIG.storyVariants?.[PRJ[f.p]?.name] || []; r
 const storyVariants = f => byRooms(f) ? byRooms(f) : familyOwn(f) ? [{tab: CONFIG.family.tab, family: true, own: familyOwn(f)}]
   : [...(isFamily(f) ? [{tab: CONFIG.family.tab, family: true}] : []),
      ...(CONFIG.storyVariants?.[PRJ[f.p]?.name] || []).filter(v => (!v.studio || f.r === 0) && (!v.r || (f.r >= v.r[0] && f.r <= v.r[1])))];
+// потенциальная аренда по средним данным ЦИАН (CONFIG.rentStats) — строка под ценой в сторис
+function rentType(f) {
+  if (f.a >= 100) return '100+';
+  if (f.r === 0) return 'Ст';
+  if (f.r === 1) return '1к';
+  if (f.r === 2) return f.eu ? '2Е' : f.a > 60 ? '2к+' : '2к';
+  return '3к';
+}
+function rentLine(f) {
+  const R = CONFIG.rentStats, v = R && PRJ[f.p]?.name === R.project ? R.price[rentType(f)] : 0;
+  return v ? `Потенциальная аренда ~${Math.round(v / 1000)} тыс. ₽ в месяц` : '';
+}
 // главное преимущество — заголовок над планировкой
 function storyHeadline(f, p, v) {
   if (v) return v.title;
@@ -510,7 +522,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
     perk = {size, lines: [perkText]};
   }
   const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
-  const cond = calc ? calc.sub : lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
+  const cond = calc ? calc.sub : (lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '') || rentLine(f);
   const priceH = cond ? 272 : 230;
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
