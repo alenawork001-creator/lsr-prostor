@@ -466,130 +466,111 @@ async function makeSpecialStory(f, spec) {
   filePreview({kind: 'story', blob, name: fileBase(f) + '_пентхаус_stories.png', pages: [URL.createObjectURL(blob)]});
 }
 
-async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с расчётом ипотеки: {title, label, big, sub}
+// Значки в списке преимуществ: оранжевая галочка в круге или «М» цвета ветки метро
+function iconCheck(c, x, y, s) {
+  c.save(); c.strokeStyle = ST.orange; c.lineWidth = s * 0.07; c.lineCap = 'round'; c.lineJoin = 'round';
+  c.beginPath(); c.arc(x + s / 2, y + s / 2, s * 0.44, 0, Math.PI * 2); c.stroke();
+  c.beginPath(); c.moveTo(x + s * .3, y + s * .52); c.lineTo(x + s * .45, y + s * .66); c.lineTo(x + s * .72, y + s * .36); c.stroke(); c.restore();
+}
+const sentence = t => t ? t.charAt(0) + t.slice(1).toLowerCase() : t;
+const doneText = f => f.dk && f.dk < NOWQ ? 'Дом полностью сдан' : (() => { const y = Math.floor(f.dk / 10), now = new Date().getFullYear();
+  return y === now ? 'Сдача дома в этом году' : y === now + 1 ? 'Сдача дома в следующем году' : `Сдача дома в ${y || f.d} году`; })();
+const metroText = (f, p, walk) => `${p.metro ? 'м. ' + p.metro + ' · ' : ''}${walk ? walk + ' минут пешком' : CONFIG.metroTime?.[p.name] || 'метро рядом'}`;
+
+// Что показываем в сторис: заголовок, список преимуществ (значок + текст) и карточка с ценой внизу
+function storyContent(f, p, variant, calc) {
+  const metro = walk => ({k: 'metro', t: metroText(f, p, walk)});
+  if (calc) {
+    const bl = (calc.bullets || []).map(b => b === '@metro' ? metro(calc.walk) : b === '@done' ? {k: 'check', t: doneText(f)} : {k: 'check', t: b});
+    return {title: calc.title, bullets: bl, card: calc.card};
+  }
+  const isView = f.fl > CONFIG.viewAboveFloor, fam = !!variant?.family;
+  const famTitle = variant?.own ? variant.own.title : isView ? CONFIG.family.viewTitle : CONFIG.family.title;
+  const title = fam ? famTitle : storyHeadline(f, p, variant);
+  const bullets = [];
+  const perk = storyPerk(f, variant); if (perk) bullets.push({k: 'check', t: sentence(perk)});
+  bullets.push(metro());
+  bullets.push({k: 'check', t: doneText(f)});
+  const low = lowDown(f); if (low && f.steps.length) bullets.push({k: 'check', t: `За наличные или при взносе от ${low.fullFrom}%`});
+  const rent = rentLine(f); if (rent) bullets.push({k: 'check', t: rent.replace('Потенциальная аренда ~', 'Аренда ~').replace(' в месяц', '/мес')});
+  if (isView && bullets.length < 5 && (!fam || variant.own)) bullets.push({k: 'check', t: CONFIG.viewLabel});
+  const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
+  return {title, bullets, card: {old: old ? fmt(old) : '', small: old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с нашей скидкой' : 'Стоимость квартиры', big: fmt(f.fp)}};
+}
+
+async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с расчётом (рассрочка, транш, ипотека): см. calcStoryData
   if (!calc && CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
   await fontsReady();
   const p = PRJ[f.p];
   const own = Object.entries(CONFIG.storyPhotoHouse || {}).find(([h]) => f.h.startsWith(h));
   const bg = own ? own[1] : CONFIG.storyPhoto?.[p.name];
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
-  const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;   // если выбранного фото нет — первое из ЖК
+  const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;
   const plan = cleanPlan(f, rawPlan);
-  const variants = calc ? [] : storyVariants(f), variant = calc ? {tab: 'Расчёт', title: calc.title, soft: true, oneLine: calc.oneLine} : variants[vi];
+  const variants = calc ? [] : storyVariants(f), variant = variants[vi];
+  const K = storyContent(f, p, variant, calc);
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
 
-  // фон: уличное фото ЖК на весь кадр, высветлено только там, где идут заголовок и карточки
-  c.fillStyle = '#f4f7fb'; c.fillRect(0, 0, W, H);
+  // фон: светлый, фото ЖК проступает сквозь белую дымку
+  c.fillStyle = '#eef3f9'; c.fillRect(0, 0, W, H);
   if (photo) {
     const k = Math.max(W / photo.naturalWidth, H / photo.naturalHeight), iw = photo.naturalWidth * k, ih = photo.naturalHeight * k;
     c.imageSmoothingQuality = 'high';
     c.drawImage(photo, -(iw - W) * (bgX ?? 0.5), (H - ih) / 2, iw, ih);
   }
   const g = c.createLinearGradient(0, 0, 0, H);
-  g.addColorStop(0, 'rgba(255,255,255,.90)'); g.addColorStop(.2, 'rgba(255,255,255,.78)'); g.addColorStop(.32, 'rgba(255,255,255,.22)');
-  g.addColorStop(.75, 'rgba(255,255,255,.12)'); g.addColorStop(1, 'rgba(255,255,255,.35)');
+  g.addColorStop(0, 'rgba(255,255,255,.88)'); g.addColorStop(.45, 'rgba(255,255,255,.78)'); g.addColorStop(1, 'rgba(255,255,255,.72)');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
 
-  // логотип
-  if (logo) contain(c, logo, cx - 180, 46, 360, 100);
+  if (logo) contain(c, logo, cx - 180, 40, 360, 100);
 
-  // заголовок-преимущество
-  const soft = !!variant?.soft;
-  const fam = !!variant?.family, hlTop = fam ? 232 : soft ? 180 : 168;     // семейный заголовок: мягче, обычными буквами, с надстрочником
-  const isView = f.fl > CONFIG.viewAboveFloor;
-  const famTitle = variant?.own ? variant.own.title : isView ? CONFIG.family.viewTitle : CONFIG.family.title;
-  const hl = fitLines(c, fam ? famTitle : storyHeadline(f, p, variant), W - (fam || soft ? 160 : 110), fam ? 100 : soft ? 108 : 128, 900);
-  if (variant?.oneLine) {                       // короткий заголовок — одной строкой: уменьшаем шрифт, пока не поместится
-    let size = 120; for (; size > 50; size -= 2) { font(c, size, 900); if (c.measureText(variant.title).width <= W - 90) break; }
-    hl.size = size; hl.lines = [variant.title];
-  }
-  const lh = hl.size * 1.02;
-  c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 28;     // белое свечение, чтобы заголовок читался на фото
-  if (fam) text(c, CONFIG.family.overline, cx, 206, {size: 40, weight: 900, color: '#d9731a', align: 'center'});
-  hl.lines.forEach((l, i) => text(c, l, cx, hlTop + hl.size * 0.82 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
+  // заголовок прописными, под ним оранжевая черта
+  const hl = fitLines(c, K.title.toUpperCase(), W - 110, 108, 900);
+  const lh = hl.size * 1.04, hlTop = 150;
+  c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 24;
+  hl.lines.forEach((l, i) => text(c, l, cx, hlTop + hl.size * 0.85 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
   c.restore();
-  let y = hlTop + hl.lines.length * lh + 26;
+  let y = hlTop + hl.lines.length * lh + 22;
+  c.fillStyle = ST.orange; c.fillRect(cx - 280, y, 560, 6); y += 30;
 
-  // планировка
-  const old = calc ? null : f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perkText = calc ? (calc.lines ? '' : calc.perk || 'Цена ' + fmt(f.fp)) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
-  let perk = fitLines(c, perkText, 760, 84, 900);
-  if (variant?.rooms?.[1] === 0 && perkText) {          // у студий и нижняя плашка — в одну строку
-    let size = 84; for (; size > 36; size -= 2) { font(c, size, 900); if (c.measureText(perkText).width <= 740) break; }
-    perk = {size, lines: [perkText]};
-  }
-  const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
-  // строки под ценой: условие скидки (если есть) и потенциальная аренда — обе, если нужны обе
-  const condLines = calc ? (calc.sub ? [calc.sub] : []) : [lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '', rentLine(f)].filter(Boolean);
-  const priceH = calc?.lines ? 70 + calc.lines.length * 78 : [230, 272, 318][condLines.length];
-  const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
-  const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
-  softCard(c, cx - pw / 2, y, pw, ph, 48);
-  // плашка над планировкой: «Видовая квартира» (высокий этаж); в семейном варианте это уже сказано в заголовке
-  const badges = [];
-  if (isView && (!fam || variant.own)) badges.push(CONFIG.viewLabel);
-  const stack = badges.length > 1 && !!f.bk;                      // при брони справа плашка «Бронь» — ставим друг под другом
-  const bs = badges.length > 1 && !stack ? 28 : 36;
-  const top2 = !badges.length ? 0 : stack ? 160 : 84;             // место под плашки сверху
-  if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, cx - pw / 2 + 36, y + 30 + top2, pw - 72, ph - 60 - top2); c.restore(); }   // белый фон планировки не рисует рамку
+  // нижняя часть считается заранее — планировке достаётся всё свободное место
+  const rowH = 72, listH = K.bullets.length * rowH + 20;
+  const cd = K.card, hasOld = !!cd.old;
+  const cardH = hasOld ? 400 : 300, cardY = H - cardH - 48;
+  const listY = cardY - listH - 24;
+  const ph = Math.max(380, listY - y - 20);
+
+  // планировка — крупно, без рамки
+  if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, 70, y, W - 140, ph); c.restore(); }
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
-  font(c, bs, 900);
-  const widths = badges.map(t => c.measureText(t).width + (bs > 30 ? 56 : 40));
-  let bxx = f.bk ? cx - pw / 2 + 24 : cx - (widths.reduce((a, w) => a + w, 0) + 12 * (badges.length - 1)) / 2;
-  badges.forEach((t, i) => {
-    const yy = y + 24 + (stack ? i * 76 : 0);
-    rr(c, bxx, yy, widths[i], 68, 34, ST.orange);
-    text(c, t, bxx + widths[i] / 2, yy + 34 + bs * 0.36, {size: bs, weight: 900, color: '#fff', align: 'center'});
-    if (!stack) bxx += widths[i] + 12;
+  if (f.bk) { rr(c, W - 290, y + 6, 216, 64, 32, SH.red); text(c, 'БРОНЬ', W - 182, y + 50, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
+
+  // список преимуществ: значок | текст
+  K.bullets.forEach((b, i) => {
+    const yy = listY + 10 + i * rowH, s = 52;
+    (b.k === 'metro' ? metroIcon(p.metro) : iconCheck)(c, 190, yy + (rowH - s) / 2 - 4, s);
+    c.fillStyle = 'rgba(11,42,74,.25)'; c.fillRect(268, yy + 6, 3, rowH - 22);
+    text(c, b.t, 304, yy + rowH / 2 + 8, {size: 44, weight: 800, color: ST.ink, max: W - 304 - 90});
   });
-  if (f.bk) { rr(c, cx + pw / 2 - 220, y + 24, 196, 64, 32, SH.red); text(c, 'БРОНЬ', cx + pw / 2 - 122, y + 68, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
-  y += ph + 36;
 
-  // цена застройщика (зачёркнута) и цена с нашей скидкой
-  const bw = 900, bx = cx - bw / 2;
-  if (old) {
-    shadowCard(c, bx + 20, y, bw - 40, 150, 32, '#fff', SH.line);
-    const l1 = 'Стоимость на сайте', l2 = 'застройщика';
-    text(c, l1, bx + 66, y + 66, {size: 36, weight: 700, color: ST.ink});
-    text(c, l2, bx + 66, y + 108, {size: 36, weight: 700, color: ST.ink});
-    c.fillStyle = ST.orange; c.fillRect(cx + 10, y + 40, 5, 70);
-    const ow = text(c, fmt(old), bx + bw - 66, y + 92, {size: 52, weight: 700, color: ST.ink, align: 'right', max: bw / 2 - 90});
-    c.save(); c.strokeStyle = ST.strikeRed; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath();
-    c.moveTo(bx + bw - 66 - ow - 6, y + 80); c.lineTo(bx + bw - 60, y + 66); c.stroke(); c.restore();
-    y += 128;
+  // карточка с ценой
+  shadowCard(c, 80, cardY, W - 160, cardH, 48, 'rgba(255,255,255,.96)');
+  let ty = cardY + 62;
+  if (hasOld) {
+    text(c, 'Стоимость была', cx, ty, {size: 38, weight: 700, color: ST.ink, align: 'center'});
+    const ow = text(c, cd.old, cx, ty + 78, {size: 74, weight: 800, color: ST.ink, align: 'center', max: W - 300});
+    c.save(); c.strokeStyle = ST.strikeRed; c.lineWidth = 7; c.lineCap = 'round'; c.beginPath();
+    c.moveTo(cx - ow / 2 - 12, ty + 52); c.lineTo(cx + ow / 2 + 12, ty + 36); c.stroke(); c.restore();
+    ty += 136;
   }
-  shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
-  if (calc?.lines) calc.lines.forEach((l, i) => text(c, l, cx, y + 88 + i * 78, {size: 52, weight: 900, color: i === 2 ? ST.blue : ST.ink, align: 'center', max: bw - 70}));
-  else {
-  text(c, calc ? calc.label : old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
-  text(c, calc ? calc.big : fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
-  condLines.forEach((l, i) => text(c, l, cx, y + 244 + i * 46, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80}));
-  }
-  y += priceH + 34;
-
-  // второе преимущество
-  if (perkText) rr(c, cx - 400, y, 800, perkH, 50, ST.peach);
-  const pls = perk.lines.length, plh = perk.size * 1.1;
-  if (perkText) perk.lines.forEach((l, i) => text(c, l, cx, y + perkH / 2 + perk.size * 0.36 + (i - (pls - 1) / 2) * plh, {size: perk.size, weight: 900, color: ST.blue, align: 'center', max: 780}));
-  y += perkH + perkGap;
-
-  // две карточки
-  const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
-  const metroCard = [calc?.walk ? cx - cw / 2 : c1, metroIcon(p.metro), p.metro ? 'м. ' + p.metro : 'Москва', calc?.walk ? `${calc.walk} минут пешком` : 'метро рядом'];
-  [metroCard, ...(calc?.walk ? [] : [[c2, iconHouse, ...handover(f)]])].forEach(([x, icon, t1, t2]) => {
-    shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
-    icon(c, x + 34, y + ch / 2 - 40, 80);
-    c.fillStyle = ST.orange; c.fillRect(x + 140, y + 34, 4, ch - 68);
-    if (t2) {
-      text(c, t1, x + 166, y + ch / 2 - 6, {size: 38, weight: 900, color: ST.ink, max: cw - 190});
-      text(c, t2, x + 166, y + ch / 2 + 40, {size: 30, weight: 700, color: SH.muted, max: cw - 190});
-    } else text(c, t1, x + 166, y + ch / 2 + 14, {size: 40, weight: 900, color: ST.ink, max: cw - 190});
-  });
+  text(c, cd.small, cx, ty + 6, {size: 42, weight: 700, color: ST.ink, align: 'center', max: W - 220});
+  const bw2 = text(c, cd.big, cx, ty + 112, {size: 118, weight: 900, color: ST.blue, align: 'center', max: W - 220});
+  c.fillStyle = ST.orange; c.fillRect(cx - bw2 / 2, ty + 128, bw2, 6);
 
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
-  filePreview({kind: 'story', blob, name: fileBase(f) + (variant ? '_' + variant.tab.replace(/ /g, '_') : '') + '_stories.png', pages: [URL.createObjectURL(blob)],
+  filePreview({kind: 'story', blob, name: fileBase(f) + (variant ? '_' + variant.tab.replace(/ /g, '_') : calc ? '_расчёт' : '') + '_stories.png', pages: [URL.createObjectURL(blob)],
     tabs: variants.map(v => v.tab), active: vi, onTab: i => makeStory(f, i)});
 }
 
@@ -636,26 +617,21 @@ function countGoal(goal, f) {
 /* ---------- кнопки в окне квартиры ---------- */
 // сторис с расчётом ипотеки: берём ровно то, что выбрано в калькуляторе (взнос, дети, срок)
 function calcStoryData(f, kind) {
+  const priceCard = {small: 'Цена квартиры', big: fmt(f.fp)};
   if (kind === 'inst') {                      // рассрочка: выбранная программа (ipSel) из окна квартиры
     const L = installmentPlans(f), p = L[ipSel.id === f.id && ipSel.i < L.length ? ipSel.i : 0];
     const rent = CONFIG.rentStory?.find(r => r.project === PRJ[f.p]?.name && f.h.includes(r.house) && f.r >= r.rooms[0] && f.r <= r.rooms[1]);
-    if (rent)                                 // квартира под аренду: только взнос, доход от аренды и метро
-      return {title: 'Квартира под аренду', oneLine: true, label: 'Первоначальный взнос от', big: fmt(p.now), sub: '',
-              perk: 'Потенциальная аренда ' + rent.rent, walk: rent.walk};
-    // рассрочка: заголовок — взнос, внизу три строки без цены и остатка
-    const y = Math.floor(f.dk / 10), now = new Date().getFullYear();
-    const done = f.dk && f.dk < NOWQ ? 'Дом сдан' : y === now ? 'Сдача дома в этом году' : y === now + 1 ? 'Сдача дома в следующем году' : `Сдача дома в ${y || f.d} году`;
-    return {title: `Первоначальный взнос от ${fmt(p.now)}`,
-            lines: ['Квартира на набережной', done, p.monthly ? `Ежемесячный платёж от ${fmt(p.monthly)}` : 'Рассрочка без удорожания']};
+    if (rent)                                 // квартира под аренду: взнос, доход от аренды и метро
+      return {title: 'Квартира под аренду', bullets: ['Потенциальная аренда ' + rent.rent, '@metro'], walk: rent.walk, card: {small: 'Первоначальный взнос от', big: fmt(p.now)}};
+    return {title: `Первоначальный взнос от ${fmt(p.now)}`, bullets: ['Квартира на набережной', '@done', '@metro'],
+            card: p.monthly ? {small: 'Ежемесячный платёж от', big: fmt(p.monthly)} : {small: `Остаток через ${p.n} ${monthWord(p.n)}`, big: fmt(p.rest)}};
   }
   if (kind === 'tr') {
     const T = CONFIG.tranche, x = trancheCalc(f.fp, trSel);
-    return {title: `Квартира за ${fmt(x.pay1)} в месяц!`, label: 'Траншевая ипотека · 1-й год', big: fmt(x.pay1),
-            sub: `взнос ${x.P.pv}% · 2-й год ${fmt(x.pay2)}/мес · ставка ${T.rate}%`};
+    return {title: `Квартира за ${fmt(x.pay1)} в месяц!`, bullets: [`Траншевая ипотека · 1-й год`, `Взнос ${x.P.pv}% · 2-й год ${fmt(x.pay2)}/мес · ${T.rate}%`, '@metro', '@done'], card: priceCard};
   }
   const x = mortgageCalc(f.fp);
-  return {title: `Квартира за ${fmt(x.pay)} в месяц!`, label: 'Семейная ипотека · платёж в месяц', big: fmt(x.pay),
-          sub: `ставка ${x.rate}% · взнос ${Math.round(x.down / f.fp * 100)}% · ${MC.years} ${yearsWord(MC.years)}`};
+  return {title: `Квартира за ${fmt(x.pay)} в месяц!`, bullets: [`Семейная ипотека · ставка ${x.rate}%`, `Взнос ${Math.round(x.down / f.fp * 100)}% · ${MC.years} ${yearsWord(MC.years)}`, '@metro', '@done'], card: priceCard};
 }
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-pdf],[data-story]'); if (!b) return;
