@@ -455,8 +455,8 @@ async function makeSpecialStory(f, spec) {
   filePreview({kind: 'story', blob, name: fileBase(f) + '_пентхаус_stories.png', pages: [URL.createObjectURL(blob)]});
 }
 
-async function makeStory(f, vi = 0) {
-  if (CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
+async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с расчётом ипотеки: {title, label, big, sub}
+  if (!calc && CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
   await fontsReady();
   const p = PRJ[f.p];
   const own = Object.entries(CONFIG.storyPhotoHouse || {}).find(([h]) => f.h.startsWith(h));
@@ -464,7 +464,7 @@ async function makeStory(f, vi = 0) {
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
   const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;   // если выбранного фото нет — первое из ЖК
   const plan = cleanPlan(f, rawPlan);
-  const variants = storyVariants(f), variant = variants[vi];
+  const variants = calc ? [] : storyVariants(f), variant = calc ? {tab: 'Расчёт', title: calc.title, soft: true} : variants[vi];
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -502,15 +502,15 @@ async function makeStory(f, vi = 0) {
   let y = hlTop + hl.lines.length * lh + 26;
 
   // планировка
-  const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perkText = storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
+  const old = calc ? null : f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
+  const perkText = calc ? 'Цена ' + fmt(f.fp) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
   let perk = fitLines(c, perkText, 760, 84, 900);
   if (variant?.rooms?.[1] === 0 && perkText) {          // у студий и нижняя плашка — в одну строку
     let size = 84; for (; size > 36; size -= 2) { font(c, size, 900); if (c.measureText(perkText).width <= 740) break; }
     perk = {size, lines: [perkText]};
   }
   const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
-  const cond = lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
+  const cond = calc ? calc.sub : lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '';
   const priceH = cond ? 272 : 230;
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
@@ -549,8 +549,8 @@ async function makeStory(f, vi = 0) {
     y += 128;
   }
   shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
-  text(c, old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
-  text(c, fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
+  text(c, calc ? calc.label : old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
+  text(c, calc ? calc.big : fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
   if (cond) text(c, cond, cx, y + 244, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80});
   y += priceH + 34;
 
@@ -619,7 +619,28 @@ function countGoal(goal, f) {
 }
 
 /* ---------- кнопки в окне квартиры ---------- */
+// сторис с расчётом ипотеки: берём ровно то, что выбрано в калькуляторе (взнос, дети, срок)
+function calcStoryData(f, kind) {
+  if (kind === 'tr') {
+    const T = CONFIG.tranche, x = trancheCalc(f.fp, trSel);
+    return {title: `Квартира за ${fmt(x.pay1)} в месяц!`, label: 'Траншевая ипотека · 1-й год', big: fmt(x.pay1),
+            sub: `взнос ${x.P.pv}% · 2-й год ${fmt(x.pay2)}/мес · ставка ${T.rate}%`};
+  }
+  const x = mortgageCalc(f.fp);
+  return {title: `Квартира за ${fmt(x.pay)} в месяц!`, label: 'Семейная ипотека · платёж в месяц', big: fmt(x.pay),
+          sub: `ставка ${x.rate}% · взнос ${Math.round(x.down / f.fp * 100)}% · ${MC.years} ${yearsWord(MC.years)}`};
+}
 document.addEventListener('click', async e => {
+  const cb = e.target.closest('[data-calcstory]');
+  if (cb) {
+    e.preventDefault();
+    const f = BY[cb.closest('.mc')?.dataset.fid]; if (!f || cb.disabled) return;
+    const label = cb.innerHTML; cb.disabled = true; cb.firstElementChild.textContent = 'Рисую сторис…';
+    try { await makeStory(f, 0, calcStoryData(f, cb.dataset.calcstory)); countGoal('story', f); }
+    catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }
+    finally { cb.disabled = false; cb.innerHTML = label; }
+    return;
+  }
   const b = e.target.closest('[data-pdf],[data-story]'); if (!b) return;
   e.preventDefault();
   const f = BY[b.dataset.pdf || b.dataset.story]; if (!f || b.disabled) return;
