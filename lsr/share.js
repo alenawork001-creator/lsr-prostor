@@ -329,7 +329,6 @@ function rentLine(f) {
 function storyHeadline(f, p, v) {
   if (v) return v.title;
   if (f.dk && f.dk < NOWQ) return 'КВАРТИРА В ГОТОВОМ ДОМЕ!';
-  if (f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f).replace(' и ', ' + ')}!`;
   return 'УНИКАЛЬНОЕ ПРЕДЛОЖЕНИЕ';
 }
 // подпись о сдаче в нижней карточке
@@ -346,7 +345,6 @@ function storyPerk(f, v) {
     return f.r === 0 ? 'ФУНКЦИОНАЛЬНАЯ ПЛАНИРОВКА' : f.r === 1 ? 'УДОБНАЯ ПЛАНИРОВКА' : '';
   }
   if (v?.family && f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
-  if (v && f.steps.length) return `${CONFIG.discountName.toUpperCase()} ${discLabel(f)}`;   // заголовок занят УТП — скидка здесь
   if (v?.family) return f.fl > CONFIG.viewAboveFloor && !v.own ? CONFIG.family.viewPerk : 'ПРОСТОРНАЯ КВАРТИРА';   // без повторов с заголовком
   if (f.dk && f.dk < NOWQ) return 'КЛЮЧИ СРАЗУ';
   if (f.r === 0) return 'СТИЛЬНАЯ СТУДИЯ';
