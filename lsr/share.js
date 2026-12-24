@@ -523,8 +523,9 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
     perk = {size, lines: [perkText]};
   }
   const perkH = !perkText ? 0 : perk.lines.length > 1 ? 190 : 132, perkGap = perkText ? 52 : 12;
-  const cond = calc ? calc.sub : (lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '') || rentLine(f);
-  const priceH = cond ? 272 : 230;
+  // строки под ценой: условие скидки (если есть) и потенциальная аренда — обе, если нужны обе
+  const condLines = calc ? (calc.sub ? [calc.sub] : []) : [lowDown(f) && f.steps.length ? `за наличные или при взносе от ${lowDown(f).fullFrom}%` : '', rentLine(f)].filter(Boolean);
+  const priceH = [230, 272, 318][condLines.length];
   const below = 36 + (old ? 128 : 0) + priceH + 34 + perkH + perkGap + 140 + 40;     // всё, что ниже планировки
   const pw = 860, ph = Math.max(420, Math.min(perkText ? 800 : 920, H - y - below));   // без нижней плашки планировка крупнее
   softCard(c, cx - pw / 2, y, pw, ph, 48);
@@ -564,7 +565,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   shadowCard(c, bx, y, bw, priceH, 40, ST.peach);
   text(c, calc ? calc.label : old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с НАШЕЙ СКИДКОЙ' : 'Стоимость квартиры', cx, y + 72, {size: 46, weight: 900, color: ST.ink, align: 'center', max: bw - 80});
   text(c, calc ? calc.big : fmt(f.fp), cx, y + 190, {size: 136, weight: 900, color: ST.blue, align: 'center', max: bw - 70});
-  if (cond) text(c, cond, cx, y + 244, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80});
+  condLines.forEach((l, i) => text(c, l, cx, y + 244 + i * 46, {size: 32, weight: 700, color: ST.ink, align: 'center', max: bw - 80}));
   y += priceH + 34;
 
   // второе преимущество
