@@ -503,7 +503,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
 
   // планировка
   const old = calc ? null : f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
-  const perkText = calc ? 'Цена ' + fmt(f.fp) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
+  const perkText = calc ? calc.perk || 'Цена ' + fmt(f.fp) : storyPerk(f, variant);                 // пустой текст — плашки нет, планировке достаётся её место
   let perk = fitLines(c, perkText, 760, 84, 900);
   if (variant?.rooms?.[1] === 0 && perkText) {          // у студий и нижняя плашка — в одну строку
     let size = 84; for (; size > 36; size -= 2) { font(c, size, 900); if (c.measureText(perkText).width <= 740) break; }
@@ -621,6 +621,14 @@ function countGoal(goal, f) {
 /* ---------- кнопки в окне квартиры ---------- */
 // сторис с расчётом ипотеки: берём ровно то, что выбрано в калькуляторе (взнос, дети, срок)
 function calcStoryData(f, kind) {
+  if (kind === 'inst') {                      // рассрочка: выбранная программа (ipSel) из окна квартиры
+    const L = installmentPlans(f), p = L[ipSel.id === f.id && ipSel.i < L.length ? ipSel.i : 0];
+    return p.monthly
+      ? {title: `Взнос ${fmt(p.now)}, затем ${fmt(p.monthly)} в месяц!`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
+         sub: `далее ${fmt(p.monthly)}/мес · остаток ${fmt(p.rest)} в ${p.n}-й месяц`, perk: 'Цена ' + fmt(p.price)}
+      : {title: `Рассрочка без удорожания: взнос ${fmt(p.now)}!`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
+         sub: `остаток ${fmt(p.rest)} через ${p.n} ${monthWord(p.n)} · без удорожания`, perk: 'Цена ' + fmt(p.price)};
+  }
   if (kind === 'tr') {
     const T = CONFIG.tranche, x = trancheCalc(f.fp, trSel);
     return {title: `Квартира за ${fmt(x.pay1)} в месяц!`, label: 'Траншевая ипотека · 1-й год', big: fmt(x.pay1),
@@ -634,7 +642,7 @@ document.addEventListener('click', async e => {
   const cb = e.target.closest('[data-calcstory]');
   if (cb) {
     e.preventDefault();
-    const f = BY[cb.closest('.mc')?.dataset.fid]; if (!f || cb.disabled) return;
+    const f = BY[cb.closest('[data-fid]')?.dataset.fid]; if (!f || cb.disabled) return;
     const label = cb.innerHTML; cb.disabled = true; cb.firstElementChild.textContent = 'Рисую сторис…';
     try { await makeStory(f, 0, calcStoryData(f, cb.dataset.calcstory)); countGoal('story', f); }
     catch (err) { console.error(err); toast('Не удалось подготовить файл. Попробуйте ещё раз.'); }

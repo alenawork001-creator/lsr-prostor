@@ -266,6 +266,7 @@ html.noscroll{overflow:hidden}
 .mc-kids .tr-pv{padding:8px 20px;font-weight:700}
 .tr-card{background:var(--blue-soft);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;gap:2px;font-size:12.5px}
 .tr-card span{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted)}.tr-card span b{color:var(--ink,inherit);white-space:nowrap}
+.card.inst .mc-story{margin-top:14px;width:100%}
 .mc-story{display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:14px;padding:13px 14px;background:var(--accent-soft);color:#8a4a0b;font:inherit;font-weight:800;cursor:pointer}.mc-story:disabled{opacity:.6;cursor:wait}
 .mc-warn,.mc-note{background:var(--accent-soft);border-radius:14px;padding:11px 14px;font-size:13px}
 .mc-pay{background:var(--blue-soft);border-radius:18px;padding:14px 16px;display:flex;flex-direction:column;gap:2px}
@@ -410,7 +411,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=41" defer></script>
+<script src="share.js?v=42" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -707,7 +708,7 @@ function installmentBlock(f) {
   const about = p.monthly
     ? `Первый взнос ${p.first}%, дальше по ${fmt(p.monthly)} в месяц, весь остаток — на ${p.n}-й месяц.${p.upTo ? ` Расчёт на максимальный срок ${p.n} месяцев.` : ''}`
     : `Без удорожания: ${p.first}% сейчас, остаток одним платежом через ${p.n} ${monthWord(p.n)}, промежуточных платежей нет.`;
-  return `<div class="card inst">
+  return `<div class="card inst" data-fid="${f.id}">
     <h2>${L.length > 1 ? 'Рассрочка' : `Рассрочка ${p.first}% / ${100 - p.first}% на ${p.n} ${monthWord(p.n)}`}</h2>
     ${L.length > 1 ? `<div class="ip-tabs">${L.map((x, k) => `<button class="${k === i ? 'on' : ''}" data-ip="${k}">Взнос ${x.first}%<small>${x.term}</small></button>`).join('')}</div>` : ''}
     <p class="muted">${about}</p>
@@ -719,6 +720,7 @@ function installmentBlock(f) {
     </div>
     ${p.disc ? `<div class="ip-note">В этой рассрочке скидка ${p.disc}% от спецпредложения ${fmt(f.pr)}: −${fmt(p.discCut)}.${f.steps.length ? ` Скидка ${f.steps[0].pct}% здесь не действует.` : ''}</div>` : ''}
     ${p.extra ? `<div class="ip-note">Суммируется со скидкой до ${p.extra}%: ещё до −${fmt(p.extraCut)}.</div>` : ''}
+    <button type="button" class="mc-story" data-calcstory="inst"><span>Сторис с этой рассрочкой</span></button>
   </div>`;
 }
 // не растягиваем планировку больше её настоящего размера — иначе она расплывается
