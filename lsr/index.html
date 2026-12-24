@@ -411,7 +411,7 @@ html.noscroll{overflow:hidden}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=42" defer></script>
+<script src="share.js?v=43" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -462,6 +462,10 @@ const CONFIG = {
   familyByProject: {'Обручева 30': {title: 'Квартира для семьи в ЮЗАО'}},
   // отдельный макет сторис для особых квартир (по ID в фиде): тёмный фон, свои УТП
   // значок метро в сторис: цвет ветки московского метро [круг, буква — если на светлом круге нужна тёмная]
+  // Станция метро ЖК — запасная, если в фиде её не нашли (цвета веток — ниже в metroLines)
+  projectMetro: {'ЗИЛАРТ': 'ЗИЛ', 'Лучи': 'Солнцево', 'Обручева 30': 'Калужская', 'Парксайд': 'Пражская', 'ВЕЙВ': 'Каширская', 'Дмитровское небо': 'Селигерская'},
+  // Сторис рассрочки «Квартира под аренду»: для каких квартир (ЖК, корпус, комнаты), какая аренда и сколько минут пешком до метро
+  rentStory: [{project: 'ЗИЛАРТ', house: 'СПАРК', rooms: [0, 0], rent: '80–90 тысяч рублей', walk: 10}],
   metroLines: {
     'ЗИЛ': ['#03795F'],                    // Троицкая, тёмно-зелёная
     'Солнцево': ['#FFD702', '#0b2a4a'],    // Солнцевская, жёлтая
@@ -794,7 +798,7 @@ const filt = pid => UI[pid] ||= {rooms: new Set(), house: '', jk: '', pmax: '', 
 
 function index(d) {
   BY = {}; PRJ = {};
-  d.projects.forEach(p => PRJ[p.id] = {...p, flats: []});
+  d.projects.forEach(p => PRJ[p.id] = {...p, metro: p.metro || CONFIG.projectMetro?.[p.name] || '', flats: []});   // в описаниях фида метро иногда пропадает
   d.flats.forEach(f => { BY[f.id] = f; PRJ[f.p]?.flats.push(f); applyDiscounts(f, PRJ[f.p]?.name); });
   Object.values(PRJ).forEach(p => {
     const sale = p.flats.filter(f => !f.bk);

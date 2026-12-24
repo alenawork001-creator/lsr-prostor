@@ -464,7 +464,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
   const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;   // если выбранного фото нет — первое из ЖК
   const plan = cleanPlan(f, rawPlan);
-  const variants = calc ? [] : storyVariants(f), variant = calc ? {tab: 'Расчёт', title: calc.title, soft: true} : variants[vi];
+  const variants = calc ? [] : storyVariants(f), variant = calc ? {tab: 'Расчёт', title: calc.title, soft: true, oneLine: calc.oneLine} : variants[vi];
   const W = 1080, H = 1920, cx = W / 2;
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -562,8 +562,8 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
 
   // две карточки
   const cw = 440, ch = 140, gap = 20, c1 = cx - cw - gap / 2, c2 = cx + gap / 2;
-  [[c1, metroIcon(p.metro), p.metro ? 'м. ' + p.metro : 'Москва', 'метро рядом'],
-   [c2, iconHouse, ...handover(f)]].forEach(([x, icon, t1, t2]) => {
+  const metroCard = [calc?.walk ? cx - cw / 2 : c1, metroIcon(p.metro), p.metro ? 'м. ' + p.metro : 'Москва', calc?.walk ? `${calc.walk} минут пешком` : 'метро рядом'];
+  [metroCard, ...(calc?.walk ? [] : [[c2, iconHouse, ...handover(f)]])].forEach(([x, icon, t1, t2]) => {
     shadowCard(c, x, y, cw, ch, 32, 'rgba(255,255,255,.92)', SH.line);
     icon(c, x + 34, y + ch / 2 - 40, 80);
     c.fillStyle = ST.orange; c.fillRect(x + 140, y + 34, 4, ch - 68);
@@ -623,6 +623,10 @@ function countGoal(goal, f) {
 function calcStoryData(f, kind) {
   if (kind === 'inst') {                      // рассрочка: выбранная программа (ipSel) из окна квартиры
     const L = installmentPlans(f), p = L[ipSel.id === f.id && ipSel.i < L.length ? ipSel.i : 0];
+    const rent = CONFIG.rentStory?.find(r => r.project === PRJ[f.p]?.name && f.h.includes(r.house) && f.r >= r.rooms[0] && f.r <= r.rooms[1]);
+    if (rent)                                 // квартира под аренду: только взнос, доход от аренды и метро
+      return {title: 'Квартира под аренду', oneLine: true, label: 'Первоначальный взнос от', big: fmt(p.now), sub: '',
+              perk: 'Потенциальная аренда ' + rent.rent, walk: rent.walk};
     return p.monthly
       ? {title: `Взнос ${fmt(p.now)}, затем ${fmt(p.monthly)} в месяц!`, label: `Рассрочка · первый взнос ${p.first}%`, big: fmt(p.now),
          sub: `далее ${fmt(p.monthly)}/мес · остаток ${fmt(p.rest)} в ${p.n}-й месяц`, perk: 'Цена ' + fmt(p.price)}
