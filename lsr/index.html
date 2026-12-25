@@ -108,7 +108,7 @@ a.tile:hover{filter:brightness(.97)}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chip{background:var(--surface);border-radius:12px;padding:4px 10px;font-size:13px}
 .metro{display:inline-flex;align-items:center;gap:6px;font-size:14px}
-.metro::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--red)}
+.metro::before{content:"";width:9px;height:9px;border-radius:50%;background:var(--mc,var(--red))}
 
 /* project */
 .phero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px}
@@ -465,7 +465,7 @@ const CONFIG = {
   // отдельный макет сторис для особых квартир (по ID в фиде): тёмный фон, свои УТП
   // значок метро в сторис: цвет ветки московского метро [круг, буква — если на светлом круге нужна тёмная]
   // Станция метро ЖК — запасная, если в фиде её не нашли (цвета веток — ниже в metroLines)
-  projectMetro: {'ЗИЛАРТ': 'ЗИЛ', 'Лучи': 'Солнцево', 'Обручева 30': 'Калужская', 'Парксайд': 'Пражская', 'ВЕЙВ': 'Каширская', 'Дмитровское небо': 'Селигерская'},
+  projectMetro: {'ЗИЛАРТ': 'ЗИЛ', 'Лучи': 'Солнцево', 'Обручева 30': 'Калужская', 'Парксайд': 'Пражская', 'ВЕЙВ': 'Борисово', 'Дмитровское небо': 'Селигерская'},
   // Сторис рассрочки «Квартира под аренду»: для каких квартир (ЖК, корпус, комнаты), какая аренда и сколько минут пешком до метро
   // Средняя аренда по типам квартир (долгосрочная аренда, дома 2020+ года), показываем в сторис: «Потенциальная аренда ~N тыс. ₽ в месяц».
   // ЗИЛАРТ — аналитика ЦИАН от 24.12.2026 (295 объявлений); остальные — выгрузка с ЦИАН 25.12.2026 в радиусе ~3 км от ЖК (среднее по объявлениям).
@@ -486,6 +486,7 @@ const CONFIG = {
     'Солнцево': ['#FFD702', '#0b2a4a'],    // Солнцевская, жёлтая
     'Калужская': ['#ED7A1F'],              // Калужско-Рижская, оранжевая
     'Пражская': ['#8D9397'],               // Серпуховско-Тимирязевская, серая
+    'Борисово': ['#BED12C', '#0b2a4a'],    // Люблинско-Дмитровская, салатовая
     'Каширская': ['#2DA44A'],              // Замоскворецкая, зелёная
     'Селигерская': ['#A6CE39', '#0b2a4a'], // Люблинско-Дмитровская, салатовая
   },
@@ -928,7 +929,7 @@ function pcard(p) {
     <div class="pbody">
       <div class="fine">${esc(p.addr)}</div>
       <h3>${esc(p.name)}</h3>
-      ${p.metro ? `<span class="metro">${esc(p.metro)}</span>` : ''}
+      ${p.metro ? `<span class="metro" style="--mc:${CONFIG.metroLines?.[p.metro]?.[0] || 'var(--red)'}">${esc(p.metro)}</span>` : ''}
       <div class="kv num"><div><small>Цена от</small><b>${p.min ? mln(p.min) + ' млн ₽' : '—'}</b></div><div><small>За м² от</small><b>${p.minm2 ? fmt(p.minm2) : '—'}</b></div>
       <div><small>Сдача</small><b>${esc(p.del.slice(0, 3).join(', ') || '—')}</b></div><div><small>Под бронью</small><b>${p.nbk}</b></div></div>
       <div class="chips">${rc.map(([l, xs]) => `<span class="chip">${l} · от ${mln(Math.min(...xs.map(f => f.fp)))}</span>`).join('')}</div>
@@ -987,7 +988,7 @@ function viewProject(pid) {
     <div class="card" style="display:flex;flex-direction:column;gap:12px">
       <div class="fine">${esc(p.addr)}</div>
       <h1>${esc(p.name)}</h1>
-      ${p.metro ? `<span class="metro">${esc(p.metro)}</span>` : ''}
+      ${p.metro ? `<span class="metro" style="--mc:${CONFIG.metroLines?.[p.metro]?.[0] || 'var(--red)'}">${esc(p.metro)}</span>` : ''}
       <div class="kv num"><div><small>В продаже</small><b>${p.n} кв.</b></div><div><small>Под бронью</small><b>${p.nbk}</b></div>
       <div><small>Цена от</small><b>${p.min ? mln(p.min) + ' млн ₽' : '—'}</b></div><div><small>Сдача</small><b>${esc(p.del.join(', ') || '—')}</b></div></div>
     </div>
