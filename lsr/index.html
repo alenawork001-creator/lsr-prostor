@@ -1057,7 +1057,7 @@ function flatList(p, F) {
 function fcard(f, multi) {
   const st = recent.get(f.id);
   const b = f.bk ? '<span class="badge bk">Бронь</span>' : st === 'back' ? '<span class="badge new">Снова в продаже</span>' : st === 'new' ? '<span class="badge new">Новая</span>' : '';
-  return `<a class="fc ${f.bk ? 'isbk' : ''} ${st === 'bk' || st === 'back' ? 'flash' : ''}" href="#kv-${f.id}" data-id="${f.id}">
+  return `<a class="fc ${f.bk ? 'isbk' : ''} ${st === 'bk' || st === 'back' ? 'flash' : ''}" href="${location.href.split('#')[0]}#kv-${f.id}" target="_blank" data-id="${f.id}">
     <div class="tags">${b}${f.steps.length && !f.bk ? `<span class="dbadge">${esc(CONFIG.discountName)} <b>${discLabel(f)}</b></span>` : ''}</div>
     <div class="plan">${f.img ? `<img src="${esc(f.img)}" alt="Планировка" loading="lazy" onload="natural(this)">` : '<span class="fine">Планировка по запросу</span>'}</div>
     ${multi ? `<div class="jk">${esc(PRJ[f.p]?.name || '')}</div>` : ''}<div class="t">${rooms(f)}, ${area(f.a)}</div>
