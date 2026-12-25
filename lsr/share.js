@@ -475,7 +475,7 @@ function iconCheck(c, x, y, s) {
 const sentence = t => t ? t.charAt(0) + t.slice(1).toLowerCase() : t;
 const doneText = f => f.dk && f.dk < NOWQ ? 'Дом полностью сдан' : (() => { const y = Math.floor(f.dk / 10), now = new Date().getFullYear();
   return y === now ? 'Сдача дома в этом году' : y === now + 1 ? 'Сдача дома в следующем году' : `Сдача дома в ${y || f.d} году`; })();
-const metroText = (f, p, walk) => `${p.metro ? 'м. ' + p.metro + ' · ' : ''}${walk ? walk + ' минут пешком' : CONFIG.metroTime?.[p.name] || 'метро рядом'}`;
+const metroText = () => 'Метро рядом';   // в сторис без названия станции и времени
 
 // Что показываем в сторис: заголовок, список преимуществ (значок + текст) и карточка с ценой внизу
 function storyContent(f, p, variant, calc) {
@@ -552,7 +552,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   // список преимуществ: значок | текст
   K.bullets.forEach((b, i) => {
     const yy = listY + 10 + i * rowH, s = 52;
-    (b.k === 'metro' ? metroIcon(p.metro) : iconCheck)(c, 190, yy + (rowH - s) / 2 - 4, s);
+    (b.k === 'metro' ? metroIcon('') : iconCheck)(c, 190, yy + (rowH - s) / 2 - 4, s);
     c.fillStyle = 'rgba(11,42,74,.25)'; c.fillRect(268, yy + 6, 3, rowH - 22);
     text(c, b.t, 304, yy + rowH / 2 + 8, {size: 44, weight: 800, color: ST.ink, max: W - 304 - 90});
   });
