@@ -526,7 +526,9 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   if (logo) contain(c, logo, cx - 180, 40, 360, 100);
 
   // заголовок прописными, под ним оранжевая черта
-  const hl = fitLines(c, K.title.toUpperCase(), W - 150, 88, 900);
+  const hlText = K.title.toUpperCase(); let hlSize = 88;                // заголовок в одну строку: уменьшаем, пока не влезет
+  font(c, hlSize, 900); while (c.measureText(hlText).width > W - 100 && hlSize > 30) { hlSize -= 2; font(c, hlSize, 900); }
+  const hl = {size: hlSize, lines: [hlText]};
   const lh = hl.size * 1.04, hlTop = 150;
   c.save(); c.shadowColor = 'rgba(255,255,255,.95)'; c.shadowBlur = 24;
   hl.lines.forEach((l, i) => text(c, l, cx, hlTop + hl.size * 0.85 + i * lh, {size: hl.size, weight: 900, color: ST.blue, align: 'center'}));
