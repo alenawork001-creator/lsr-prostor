@@ -491,7 +491,6 @@ function storyContent(f, p, variant, calc) {
   const perk = storyPerk(f, variant); if (perk) bullets.push({k: 'check', t: sentence(perk)});
   bullets.push(metro());
   bullets.push({k: 'check', t: doneText(f)});
-  const low = lowDown(f); if (low && f.steps.length) bullets.push({k: 'check', t: `За наличные или при взносе от ${low.fullFrom}%`});
   const rent = rentLine(f); if (rent) bullets.push({k: 'check', t: rent.replace('Потенциальная аренда ~', 'Аренда ~').replace(' в месяц', '/мес')});
   if (isView && bullets.length < 5 && (!fam || variant.own)) bullets.push({k: 'check', t: CONFIG.viewLabel});
   const old = f.fp < f.pr ? f.pr : (f.mp && f.mp > f.fp ? f.mp : null);
@@ -543,7 +542,8 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const ph = Math.max(380, listY - y - 20);
 
   // планировка — крупно, без рамки
-  if (plan) { c.save(); c.globalCompositeOperation = 'multiply'; contain(c, plan, 70, y, W - 140, ph); c.restore(); }
+  shadowCard(c, 60, y, W - 120, ph, 40, '#ffffff');
+  if (plan) { c.save(); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; contain(c, plan, 90, y + 14, W - 180, ph - 28); c.restore(); }
   else text(c, 'Планировка по запросу', cx, y + ph / 2, {size: 40, color: SH.muted, align: 'center'});
   if (f.bk) { rr(c, W - 290, y + 6, 216, 64, 32, SH.red); text(c, 'БРОНЬ', W - 182, y + 50, {size: 34, weight: 900, color: '#fff', align: 'center'}); }
 

@@ -413,7 +413,7 @@ html.solo .fm-x{display:none}
 <div class="toast" id="toast" aria-live="polite"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
-<script src="share.js?v=52" defer></script>
+<script src="share.js?v=53" defer></script>
 <script>
 /* ===== Настройки агентства. Заполните, когда ЛСР пришлёт условия — блоки появятся сами ===== */
 const CONFIG = {
@@ -580,7 +580,7 @@ const MON = ['январь','февраль','март','апрель','май',
 const MON_G = ['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const lowDown = f => CONFIG.lowDownDiscount.find(r => r.project === PRJ[f.p]?.name && f.h.toLowerCase().includes(r.house.toLowerCase()));
 // пояснение к цене с агентской скидкой там, где она действует не при любой оплате
-const cashNote = f => { const low = lowDown(f); return low && f.steps.length ? `Скидка ${f.steps[0].pct}% — за наличные или при взносе от ${low.fullFrom}%. При меньшем взносе ${low.pct}%.` : ''; };
+const cashNote = f => '';   // условие «за наличные / взнос от 70%» нигде не показываем
 // все программы рассрочки для квартиры с расчётом при брони сегодня; истёкшие по сроку не показываются
 function installmentPlans(f) {
   const pname = PRJ[f.p]?.name, today = new Date();
