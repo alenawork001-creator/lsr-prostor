@@ -181,6 +181,10 @@ select.fin{width:auto;max-width:100%}
 .dsc{color:#c2620a;font-weight:700}
 /* окно квартиры — стиль «Простор» */
 html.noscroll{overflow:hidden}
+html.solo .side,html.solo aside,html.solo #app{display:none}
+html.solo #fm{background:var(--bg);animation:none}
+html.solo .fm-box{box-shadow:none;height:min(900px,calc(100vh - 48px))}
+html.solo .fm-x{display:none}
 #fm{position:fixed;inset:0;z-index:55;background:rgba(1,46,69,.55);display:flex;align-items:center;justify-content:center;padding:24px;animation:fmin .18s ease-out}
 @keyframes fmin{from{opacity:0}}
 .fm-box{position:relative;background:var(--bg);border-radius:30px;width:min(1200px,100%);height:min(820px,calc(100vh - 48px));display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:minmax(0,1fr);gap:16px;padding:16px;overflow:hidden;box-shadow:0 20px 60px rgba(1,46,69,.35)}
@@ -1181,6 +1185,12 @@ function render(isUpdate) {
   }
   if (r.startsWith('kv-')) {               // квартира открывается окном поверх страницы её ЖК
     const f = BY[r.slice(3)];
+    const root = document.documentElement;
+    if (f && (root.classList.contains('solo') || (!bgKey && !isUpdate))) {   // открыта по прямой ссылке / в новой вкладке — отдельная страница без фона
+      root.classList.add('solo'); app.innerHTML = '';
+      if (!isUpdate || recent.get(f.id) || modalFlat !== f.id) openModal(f.id);
+      return;
+    }
     // фон — открытая подборка, если квартира из неё, иначе страница её ЖК
     const bg = !f ? null : bgKey && bgKey.startsWith('s-') && getP(bgKey)?.flats.includes(f) ? bgKey : 'p-' + f.p;
     const bp = bg && getP(bg);
@@ -1190,7 +1200,7 @@ function render(isUpdate) {
     if (!isUpdate || recent.get(r.slice(3)) || modalFlat !== r.slice(3)) openModal(r.slice(3));
     return;
   }
-  openedInApp = false;
+  openedInApp = false; document.documentElement.classList.remove('solo');
   if (modalFlat) { closeModal(); if (bgKey === r && !isUpdate) return; }
   const y = isUpdate ? scrollY : 0;
   app.innerHTML = r === 'home' ? viewHome() : getP(r) ? viewProject(getP(r)) : notFound();
