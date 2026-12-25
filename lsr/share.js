@@ -552,7 +552,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   // список преимуществ: значок | текст
   K.bullets.forEach((b, i) => {
     const yy = listY + 10 + i * rowH, s = 52;
-    (b.k === 'metro' ? metroIcon('') : iconCheck)(c, 190, yy + (rowH - s) / 2 - 4, s);
+    (b.k === 'metro' ? metroIcon(p.metro) : iconCheck)(c, 190, yy + (rowH - s) / 2 - 4, s);
     c.fillStyle = 'rgba(11,42,74,.25)'; c.fillRect(268, yy + 6, 3, rowH - 22);
     text(c, b.t, 304, yy + rowH / 2 + 8, {size: 44, weight: 800, color: ST.ink, max: W - 304 - 90});
   });
