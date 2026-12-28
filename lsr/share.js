@@ -162,7 +162,7 @@ async function makePdf(f) {
   await fontsReady();
   const p = PRJ[f.p];
   const [rawPlan, logo] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp')]);
-  const plan = cleanPlan(f, rawPlan);
+  const plan = enhancePlan(cleanPlan(f, rawPlan));
   const W = 595, H = 842, S = 3;                    // A4 в пунктах, рисуем в 3× для чёткости
   const cv = document.createElement('canvas'); cv.width = W * S; cv.height = H * S;
   const c = cv.getContext('2d'); c.scale(S, S);
@@ -394,7 +394,7 @@ async function makeSpecialStory(f, spec) {
   await fontsReady();
   const p = PRJ[f.p], bg = CONFIG.storyPhoto?.[p.name];
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
-  const photo = bgPhoto || await loadImg(p.photos[0]), plan = cleanPlan(f, rawPlan);
+  const photo = bgPhoto || await loadImg(p.photos[0]), plan = enhancePlan(cleanPlan(f, rawPlan));
   const W = 1080, H = 1920, cx = W / 2, GOLD = '#e9c481', NIGHT = '8,20,38';
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const c = cv.getContext('2d');
@@ -497,6 +497,29 @@ function storyContent(f, p, variant, calc) {
   return {title, bullets, card: {old: old ? fmt(old) : '', small: old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с нашей скидкой' : 'Стоимость квартиры', big: fmt(f.fp)}};
 }
 
+/* Повышаем чёткость мелких планировок (в фиде они ~400 px): ступенчатое увеличение + нерезкая маска */
+function enhancePlan(im) {
+  if (!im) return im;
+  try {
+    let w = im.naturalWidth || im.width, h = im.naturalHeight || im.height, cur = im;
+    const m = Math.max(w, h); if (m >= 1800) return im;
+    const goal = Math.min(2000, m * 4);
+    while (Math.max(w, h) < goal) {
+      const nw = Math.min(Math.round(w * 2), Math.round(w * goal / Math.max(w, h))), nh = Math.round(h * nw / w);
+      const t = document.createElement('canvas'); t.width = nw; t.height = nh;
+      const x = t.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, nw, nh); x.imageSmoothingEnabled = true; x.imageSmoothingQuality = 'high'; x.drawImage(cur, 0, 0, nw, nh);
+      cur = t; w = nw; h = nh;
+    }
+    const bl = document.createElement('canvas'); bl.width = w; bl.height = h;
+    const bx = bl.getContext('2d'); bx.filter = 'blur(' + Math.max(1.5, w / 450).toFixed(1) + 'px)'; bx.drawImage(cur, 0, 0);
+    const cx2 = cur.getContext('2d'), A = cx2.getImageData(0, 0, w, h), B = bx.getImageData(0, 0, w, h), a = A.data, b = B.data, amt = 1.6;
+    for (let i = 0; i < a.length; i += 4) for (let k = 0; k < 3; k++) { const v = a[i + k] + amt * (a[i + k] - b[i + k]); a[i + k] = v < 0 ? 0 : v > 255 ? 255 : v; }
+    cx2.putImageData(A, 0, 0);
+    cur.naturalWidth = w; cur.naturalHeight = h;
+    return cur;
+  } catch (e) { return im; }
+}
+
 /* Новогоднее оформление сторис: гирлянда, снег, надпись. Отключается CONFIG.newYear = false */
 function nyOn() { return CONFIG.newYear !== false; }
 function nyBack(c, W, H) {
@@ -516,7 +539,7 @@ function nyFlake(c, x, y, r) {
   for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke(); }
   c.restore();
 }
-function nyFront(c, W, H) {
+function nyFront(c, W, H, avoid) {
   if (!nyOn()) return;
   let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   // гирлянда
@@ -535,7 +558,7 @@ function nyFront(c, W, H) {
   text(c, 'годом!', 60, 134, {size: 38, weight: 900, color: ST.orange});
   text(c, '2027', W - 60, 112, {size: 54, weight: 900, color: ST.blue, align: 'right'});
   // крупные снежинки поверх
-  for (let i = 0; i < 16; i++) { const x = rnd() * W, y = 150 + rnd() * (H - 200), r = 9 + rnd() * 14; if (x > 40 && x < W - 40) nyFlake(c, x, y, r); }
+  for (let i = 0; i < 16; i++) { const x = rnd() * W, y = 150 + rnd() * (H - 200), r = 9 + rnd() * 14; if (x > 40 && x < W - 40 && !(avoid && y > avoid[0] - r && y < avoid[1] + r)) nyFlake(c, x, y, r); }
 }
 
 async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с расчётом (рассрочка, транш, ипотека): см. calcStoryData
@@ -546,7 +569,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const bg = own ? own[1] : CONFIG.storyPhoto?.[p.name];
   const [rawPlan, logo, bgPhoto] = await Promise.all([loadImg(f.img), loadImg('prostor-logo.webp'), loadImg(bg?.src)]);
   const photo = bgPhoto || await loadImg(p.photos[0]), bgX = bgPhoto ? bg.x : 0.5;
-  const plan = cleanPlan(f, rawPlan);
+  const plan = enhancePlan(cleanPlan(f, rawPlan));
   const variants = calc ? [] : storyVariants(f), variant = variants[vi];
   const K = storyContent(f, p, variant, calc);
   const W = 1080, H = 1920, cx = W / 2;
@@ -613,7 +636,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const bw2 = text(c, cd.big, cx, ty + 112, {size: 118, weight: 900, color: ST.blue, align: 'center', max: W - 220});
   c.fillStyle = ST.orange; c.fillRect(cx - bw2 / 2, ty + 128, bw2, 6);
 
-  nyFront(c, W, H);
+  nyFront(c, W, H, [y, y + ph]);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   filePreview({kind: 'story', blob, name: fileBase(f) + (variant ? '_' + variant.tab.replace(/ /g, '_') : calc ? '_расчёт' : '') + '_stories.png', pages: [URL.createObjectURL(blob)],
     tabs: variants.map(v => v.tab), active: vi, onTab: i => makeStory(f, i)});
