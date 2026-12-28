@@ -379,6 +379,34 @@ html.solo .fm-x{display:none}
   .tile{padding:14px}.tile span{font-size:13px}
   .fgrid{grid-template-columns:repeat(auto-fill,minmax(160px,1fr))}
 }
+
+/* ---------- Новогоднее оформление (убирается кнопкой «❄» слева; полностью — флагом CONFIG.newYear = false) ---------- */
+html.ny body{background:
+  radial-gradient(1200px 520px at 85% -120px,rgba(24,121,212,.16),transparent 70%),
+  radial-gradient(900px 420px at -10% 8%,rgba(248,147,50,.10),transparent 70%),
+  linear-gradient(#e6eef9,#eef2f7 420px)}
+html.ny .shell{position:relative}
+.ny-garland{display:none}
+html.ny .ny-garland{display:block;position:fixed;left:0;right:0;top:0;height:26px;z-index:60;pointer-events:none;
+  background:
+    radial-gradient(circle at 50% 100%,transparent 11px,rgba(1,46,69,.55) 12px,rgba(1,46,69,.55) 13px,transparent 14px) 0 0/44px 14px repeat-x}
+html.ny .ny-garland i{position:absolute;top:9px;width:11px;height:15px;border-radius:50% 50% 50% 50%/40% 40% 60% 60%;
+  background:var(--c);box-shadow:0 0 10px 3px var(--c);animation:nyblink 2.4s ease-in-out infinite;animation-delay:var(--d)}
+html.ny .ny-garland i::before{content:"";position:absolute;left:3px;top:-4px;width:5px;height:5px;background:#34434d;border-radius:1px}
+@keyframes nyblink{0%,100%{opacity:1}50%{opacity:.35}}
+html.ny .brandcard{position:relative;overflow:hidden}
+html.ny .brandcard::after{content:"❄  С Новым годом!  ❄";display:block;margin-top:2px;padding:7px 10px;border-radius:12px;text-align:center;
+  font-weight:800;font-size:13px;letter-spacing:.3px;color:#fff;background:linear-gradient(120deg,#1879d4,#5aa9f0 55%,#f89332)}
+html.ny .hero-main{position:relative}
+html.ny .hero-main::before{content:"С наступающим 2027 годом! 🎄";align-self:flex-start;padding:6px 14px;border-radius:999px;font-weight:800;font-size:14px;
+  color:#8a4a0b;background:var(--accent-soft)}
+html.ny .fc{transition:box-shadow .2s,transform .2s}
+html.ny .fc:hover{box-shadow:0 0 0 2px rgba(90,169,240,.55),0 12px 30px rgba(24,121,212,.18);transform:translateY(-2px)}
+#ny-snow{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:58;display:none}
+html.ny #ny-snow{display:block}
+html.ny #fm,html.ny .sp{z-index:70}
+.ny-toggle{border:0;border-radius:14px;padding:9px 12px;background:var(--card);color:var(--blue);font-weight:800;cursor:pointer;text-align:left}
+@media (prefers-reduced-motion:reduce){html.ny .ny-garland i{animation:none}}
 </style>
 <!-- Yandex.Metrika counter -->
 <script type="text/javascript">
@@ -398,6 +426,7 @@ html.solo .fm-x{display:none}
 <!-- /Yandex.Metrika counter -->
 </head>
 <body>
+<div class="ny-garland" aria-hidden="true"></div><canvas id="ny-snow" aria-hidden="true"></canvas>
 <div class="shell">
   <aside class="side">
     <div class="brandcard">
@@ -405,6 +434,7 @@ html.solo .fm-x{display:none}
       <div class="internal">Для агентов · ЛСР Москва</div>
     </div>
     <nav class="nav" id="nav"></nav>
+    <button type="button" class="ny-toggle" id="ny-toggle" hidden>❄ Снег и гирлянда: вкл</button>
     <div class="live" id="live" role="status"><i></i><span>Загружаю квартиры…</span></div>
     <form class="search" id="search"><input id="q" placeholder="ID квартиры" inputmode="numeric" aria-label="Найти квартиру по ID"><button>Найти</button></form>
   </aside>
@@ -1279,6 +1309,45 @@ load(true);
 setInterval(() => load(false), CONFIG.pollSec * 1000);
 setInterval(liveLine, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(false); });
+</script>
+
+<script>
+/* Новогодний декор: снег на canvas + гирлянда. Не мешает кликам, ставится на паузу в фоновой вкладке. */
+(() => {
+  const root = document.documentElement, KEY = 'ny-off';
+  const saved = () => { try { return localStorage.getItem(KEY) === '1'; } catch (e) { return false; } };
+  const btn = document.getElementById('ny-toggle'), cv = document.getElementById('ny-snow');
+  const g = document.querySelector('.ny-garland');
+  const cols = ['#ffd54a', '#5aa9f0', '#ff6b57', '#ffffff', '#f89332', '#7ed957'];
+  for (let i = 0; i < Math.ceil(innerWidth / 44) + 2; i++) { const b = document.createElement('i'); b.style.cssText = `left:${i * 44 + 16}px;--c:${cols[i % cols.length]};--d:${(i % 6) * .4}s`; g.append(b); }
+  addEventListener('resize', () => { while (g.children.length < Math.ceil(innerWidth / 44) + 2) { const i = g.children.length, b = document.createElement('i'); b.style.cssText = `left:${i * 44 + 16}px;--c:${cols[i % cols.length]};--d:${(i % 6) * .4}s`; g.append(b); } });
+  const c = cv.getContext('2d'); let flakes = [], raf = 0, W = 0, H = 0;
+  function size() { const r = devicePixelRatio || 1; W = cv.width = innerWidth * r; H = cv.height = innerHeight * r; c.setTransform(r, 0, 0, r, 0, 0); }
+  function make() { return {x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: 1.2 + Math.random() * 2.6, v: .35 + Math.random() * .9, w: Math.random() * 6.28, s: .004 + Math.random() * .01}; }
+  function tick() {
+    c.clearRect(0, 0, innerWidth, innerHeight);
+    for (const f of flakes) {
+      f.y += f.v; f.w += f.s * 16; f.x += Math.sin(f.w) * .35;
+      if (f.y > innerHeight + 6) { f.y = -6; f.x = Math.random() * innerWidth; }
+      c.beginPath(); c.fillStyle = 'rgba(255,255,255,.95)'; c.strokeStyle = 'rgba(70,140,210,.55)'; c.lineWidth = 1; c.shadowColor = 'rgba(70,140,210,.45)'; c.shadowBlur = 5;
+      c.arc(f.x, f.y, f.r, 0, 6.283); c.fill(); c.stroke();
+    }
+    raf = requestAnimationFrame(tick);
+  }
+  function start() { cancelAnimationFrame(raf); size(); flakes = Array.from({length: Math.min(90, Math.round(innerWidth / 16))}, make); raf = requestAnimationFrame(tick); }
+  function stop() { cancelAnimationFrame(raf); raf = 0; c.clearRect(0, 0, cv.width, cv.height); }
+  function apply() {
+    const on = !saved() && !(typeof CONFIG !== 'undefined' && CONFIG.newYear === false);
+    root.classList.toggle('ny', on);
+    btn.textContent = on ? '❄ Снег и гирлянда: вкл' : '❄ Снег и гирлянда: выкл';
+    if (on && !matchMedia('(prefers-reduced-motion: reduce)').matches) start(); else stop();
+  }
+  btn.hidden = typeof CONFIG !== 'undefined' && CONFIG.newYear === false;
+  btn.addEventListener('click', () => { try { localStorage.setItem(KEY, saved() ? '0' : '1'); } catch (e) {} apply(); });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { cancelAnimationFrame(raf); } else if (root.classList.contains('ny') && !matchMedia('(prefers-reduced-motion: reduce)').matches) { cancelAnimationFrame(raf); raf = requestAnimationFrame(tick); } });
+  addEventListener('resize', () => { if (root.classList.contains('ny')) size(); });
+  window.addEventListener('load', apply); apply();
+})();
 </script>
 </body>
 </html>
