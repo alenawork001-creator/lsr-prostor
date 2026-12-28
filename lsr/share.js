@@ -497,6 +497,47 @@ function storyContent(f, p, variant, calc) {
   return {title, bullets, card: {old: old ? fmt(old) : '', small: old && (p.name !== 'Парксайд' || f.steps.length) ? 'Стоимость с нашей скидкой' : 'Стоимость квартиры', big: fmt(f.fp)}};
 }
 
+/* Новогоднее оформление сторис: гирлянда, снег, надпись. Отключается CONFIG.newYear = false */
+function nyOn() { return CONFIG.newYear !== false; }
+function nyBack(c, W, H) {
+  if (!nyOn()) return;
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(120,175,235,.30)'); g.addColorStop(.5, 'rgba(190,220,250,.08)'); g.addColorStop(1, 'rgba(120,175,235,.26)');
+  c.fillStyle = g; c.fillRect(0, 0, W, H);
+  // сугроб снизу
+  c.fillStyle = 'rgba(255,255,255,.9)'; c.beginPath(); c.moveTo(0, H);
+  for (let x = 0; x <= W; x += 20) c.lineTo(x, H - 26 - 14 * Math.sin(x / 90) - 8 * Math.sin(x / 33));
+  c.lineTo(W, H); c.closePath(); c.fill();
+  // снег позади карточек
+  for (let i = 0; i < 70; i++) { const x = rnd() * W, y = rnd() * H, r = 3 + rnd() * 7; c.fillStyle = 'rgba(255,255,255,.85)'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+}
+function nyFlake(c, x, y, r) {
+  c.save(); c.translate(x, y); c.strokeStyle = '#fff'; c.lineWidth = Math.max(2, r / 5); c.lineCap = 'round'; c.shadowColor = 'rgba(37,99,176,.55)'; c.shadowBlur = 6;
+  for (let i = 0; i < 3; i++) { c.rotate(Math.PI / 3); c.beginPath(); c.moveTo(-r, 0); c.lineTo(r, 0); c.stroke(); }
+  c.restore();
+}
+function nyFront(c, W, H) {
+  if (!nyOn()) return;
+  let seed = 31; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // гирлянда
+  const cols = ['#e8423f', '#f5a300', '#2fa84f', '#2f7fe0', '#ffd23a'], sag = x => 20 + 16 * Math.sin(x / W * Math.PI * 6);
+  c.save(); c.strokeStyle = '#15324f'; c.lineWidth = 4; c.beginPath();
+  for (let x = 0; x <= W; x += 8) c[x ? 'lineTo' : 'moveTo'](x, sag(x)); c.stroke();
+  for (let x = 30, i = 0; x < W; x += 62, i++) {
+    const y = sag(x), col = cols[i % cols.length];
+    c.fillStyle = '#15324f'; c.fillRect(x - 5, y, 10, 10);
+    c.shadowColor = col; c.shadowBlur = 22; c.fillStyle = col; c.beginPath(); c.ellipse(x, y + 24, 11, 15, 0, 0, 7); c.fill();
+    c.shadowBlur = 0; c.fillStyle = 'rgba(255,255,255,.55)'; c.beginPath(); c.ellipse(x - 3, y + 19, 3, 5, 0, 0, 7); c.fill();
+  }
+  c.restore();
+  // надпись слева и справа от логотипа
+  text(c, 'С Новым', 60, 92, {size: 38, weight: 900, color: ST.blue});
+  text(c, 'годом!', 60, 134, {size: 38, weight: 900, color: ST.orange});
+  text(c, '2027', W - 60, 112, {size: 54, weight: 900, color: ST.blue, align: 'right'});
+  // крупные снежинки поверх
+  for (let i = 0; i < 16; i++) { const x = rnd() * W, y = 150 + rnd() * (H - 200), r = 9 + rnd() * 14; if (x > 40 && x < W - 40) nyFlake(c, x, y, r); }
+}
+
 async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с расчётом (рассрочка, транш, ипотека): см. calcStoryData
   if (!calc && CONFIG.specialStories?.[f.id]) return makeSpecialStory(f, CONFIG.specialStories[f.id]);
   await fontsReady();
@@ -522,6 +563,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const g = c.createLinearGradient(0, 0, 0, H);
   g.addColorStop(0, 'rgba(255,255,255,.88)'); g.addColorStop(.45, 'rgba(255,255,255,.78)'); g.addColorStop(1, 'rgba(255,255,255,.72)');
   c.fillStyle = g; c.fillRect(0, 0, W, H);
+  nyBack(c, W, H);
 
   if (logo) contain(c, logo, cx - 180, 40, 360, 100);
 
@@ -571,6 +613,7 @@ async function makeStory(f, vi = 0, calc = null) {   // calc — сторис с
   const bw2 = text(c, cd.big, cx, ty + 112, {size: 118, weight: 900, color: ST.blue, align: 'center', max: W - 220});
   c.fillStyle = ST.orange; c.fillRect(cx - bw2 / 2, ty + 128, bw2, 6);
 
+  nyFront(c, W, H);
   const blob = await new Promise(r => cv.toBlob(r, 'image/png'));
   filePreview({kind: 'story', blob, name: fileBase(f) + (variant ? '_' + variant.tab.replace(/ /g, '_') : calc ? '_расчёт' : '') + '_stories.png', pages: [URL.createObjectURL(blob)],
     tabs: variants.map(v => v.tab), active: vi, onTab: i => makeStory(f, i)});
